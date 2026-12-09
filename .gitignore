@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.log
+.env
+.env.*
+.DS_Store
+
+# Contexto interno: NUNCA al repo (es publico)
+CONTEXTO.md

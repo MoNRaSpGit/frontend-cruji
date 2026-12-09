@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2dd4bf"/><stop offset="1" stop-color="#0f766e"/></linearGradient></defs>
+  <circle cx="256" cy="256" r="244" fill="url(#g)" stroke="#ffffff" stroke-width="14"/>
+  <g stroke="#fff3d6" stroke-width="10" stroke-linecap="round"><path d="M380 96 v34 M363 113 h34"/><path d="M112 118 v24 M100 130 h24"/></g>
+  
+  <g transform="rotate(-38 256 205)">
+    <ellipse cx="256" cy="168" rx="84" ry="100" fill="#f5a524" stroke="#1b1512" stroke-width="12"/>
+    <path d="M200 120 q18 -26 44 -22 M290 150 q16 14 6 38 M226 220 q24 14 50 -4" fill="none" stroke="#a35a0c" stroke-width="9" stroke-linecap="round"/>
+    <circle cx="214" cy="170" r="7" fill="#a35a0c"/><circle cx="296" cy="120" r="7" fill="#a35a0c"/><circle cx="262" cy="206" r="7" fill="#a35a0c"/><circle cx="240" cy="132" r="6" fill="#a35a0c"/>
+    <rect x="240" y="258" width="32" height="78" rx="12" fill="#fff3d6" stroke="#1b1512" stroke-width="12"/>
+    <circle cx="236" cy="346" r="21" fill="#fff3d6" stroke="#1b1512" stroke-width="12"/>
+    <circle cx="276" cy="346" r="21" fill="#fff3d6" stroke="#1b1512" stroke-width="12"/>
+  </g>
+  <text x="256" y="430" text-anchor="middle" font-family="Arial Black, Segoe UI, Arial, sans-serif" font-weight="900" font-size="82" letter-spacing="6" fill="#ffffff" stroke="#0b3b37" stroke-width="3" paint-order="stroke">CRUJI</text>
+</svg>
