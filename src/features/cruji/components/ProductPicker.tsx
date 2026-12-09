@@ -141,8 +141,9 @@ export function ProductPicker({ lines, onChange, searchOnly = false }: Props) {
 
   return (
     <div className="picker">
-      <input className="picker-search" placeholder="🔎 Buscar producto (ej: pi, hambur, coca…)" autoComplete="off" value={search} onChange={(event) => setSearch(event.target.value)} />
-      {!searchKey && !searchOnly && (
+      {/* 10/12/2026 Cruji: son pocos combos, se ven directo (sin buscador) en Nuevo pedido; el buscador queda solo para Editar pedido. */}
+      {searchOnly && <input className="picker-search" placeholder="🔎 Buscar producto (ej: combo 3)" autoComplete="off" value={search} onChange={(event) => setSearch(event.target.value)} />}
+      {!searchKey && !searchOnly && MENU_CATEGORIES.length > 1 && (
       <div className="chips">
         {MENU_CATEGORIES.map((name) => (
           <button key={name} type="button" className={category === name ? "chip on" : "chip"} onClick={() => setCategory(name)}>

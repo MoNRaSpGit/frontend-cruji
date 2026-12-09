@@ -1,7 +1,13 @@
 import { useState } from "react";
 import { addClient, registerPayment, useCruji } from "../cruji.store";
-import { dateOf, money } from "../cruji.format";
+import { dateOf, money, timeOf } from "../cruji.format";
 import { printAccountStatement } from "../cruji.print";
+
+// Dia y hora en lenguaje de mostrador: "Lunes 08/12 · 17:05".
+function whenOf(iso: string) {
+  const day = new Date(iso).toLocaleDateString("es-UY", { weekday: "long" });
+  return day.charAt(0).toUpperCase() + day.slice(1) + " " + dateOf(iso) + " · " + timeOf(iso);
+}
 
 // Como en Joker: izquierda para agregar clientes, al medio la lista y a la
 // derecha el detalle del cliente elegido.
@@ -13,7 +19,6 @@ export function CuentaCorrienteScreen() {
   const [newPhone, setNewPhone] = useState("");
   const [newAddress, setNewAddress] = useState("");
   const [amount, setAmount] = useState("");
-  const [openOrderId, setOpenOrderId] = useState<string | null>(null);
 
   const totalDebt = clients.reduce((sum, client) => sum + client.balance, 0);
   const filtered = clients.filter((client) => client.name.toLowerCase().includes(search.trim().toLowerCase()));
@@ -118,22 +123,20 @@ export function CuentaCorrienteScreen() {
                 {movements.length === 0 && <p className="hint">Sin movimientos todavía.</p>}
                 {movements.map((move) =>
                   move.kind === "pedido" ? (
-                    <div key={move.order.id} className="cc-row">
-                      <button type="button" onClick={() => setOpenOrderId(openOrderId === move.order.id ? null : move.order.id)}>
+                    <div key={move.order.id} className="cc-row cc-order">
+                      <div className="cc-order-head">
                         <span>
-                          Pedido #{move.order.number} <small>{dateOf(move.date)}</small>
+                          {whenOf(move.date)}
                         </span>
                         <b className="debt">{money(move.order.total)}</b>
-                      </button>
-                      {openOrderId === move.order.id && (
-                        <p className="hint">{move.order.lines.map((line) => line.qty + " × " + line.name).join(" · ")}</p>
-                      )}
+                      </div>
+                      <p className="cc-lines">{move.order.lines.map((line) => line.qty + " × " + line.name).join(" · ")}</p>
                     </div>
                   ) : (
                     <div key={move.date} className="cc-row">
                       <button type="button" disabled>
                         <span>
-                          Pago <small>{dateOf(move.date)}</small>
+                          Pago <small>{whenOf(move.date)}</small>
                         </span>
                         <b className="ok">− {money(move.amount)}</b>
                       </button>

@@ -73,6 +73,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .chip { flex: none; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 9px 14px; }
 .chip.on { background: var(--grad); color: #00221e; border-color: transparent; font-weight: 700; }
 .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+@media (min-width: 900px) { .tiles { grid-template-columns: repeat(4, 1fr); } }
 .tile { position: relative; display: grid; gap: 4px; justify-items: center; text-align: center; padding: 16px 8px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
 .tile-emoji { font-size: 30px; }
 .tile strong { font-size: 14px; }
@@ -281,6 +282,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .cc-row button:disabled { cursor: default; }
 .cc-row small { color: var(--muted); margin-left: 6px; }
 .cc-row .hint { padding: 0 2px 10px; }
+.cc-order { padding: 10px 2px; }
+.cc-order-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; }
+.cc-lines { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
 
 .stat.editable { cursor: pointer; touch-action: manipulation; user-select: none; }
 .percent-input { width: 56px; padding: 2px 6px; border-radius: 8px; text-align: center; display: inline-block; }
