@@ -4,7 +4,7 @@ import { PrintModal } from "../components/PrintModal";
 import { createOrder, startRegister, useCruji } from "../cruji.store";
 import { ACCOUNTS_ENABLED } from "../cruji.features";
 import type { Order, OrderLine, Payment } from "../cruji.types";
-import { CARD_SURCHARGE, discountLine, SHIPPING_OPTIONS, SHIPPING_PRODUCT_ID, surchargeLine, type CardType } from "../cruji.menu";
+import { CARD_SURCHARGE, surchargeLine, type CardType } from "../cruji.menu";
 import { getDefaultCopies, setDefaultCopies, type Copies } from "../cruji.print";
 
 // La caja ingresa el pedido que llega por WhatsApp o en el mostrador.
@@ -16,11 +16,8 @@ export function NuevoPedidoScreen({ onCreated }: { onCreated: () => void }) {
   const [payment, setPayment] = useState<Payment>("efectivo");
   // POS (02/12/2026): debito +7% o credito +15%.
   const [card, setCard] = useState<CardType>("sin");
-  // Descuento (03/12/2026): % libre, se pregunta al terminar el pedido.
-  const [discountInput, setDiscountInput] = useState("");
   const [note, setNote] = useState("");
   const [lines, setLines] = useState<OrderLine[]>([]);
-  const [shipping, setShipping] = useState(0);
   const [finalizing, setFinalizing] = useState(false);
   const [copies, setCopies] = useState<Copies>(getDefaultCopies);
   const [error, setError] = useState("");
@@ -55,29 +52,24 @@ export function NuevoPedidoScreen({ onCreated }: { onCreated: () => void }) {
     setError("");
     // 20/11/2026: ultima pregunta antes de guardar: costo de envio (por defecto
     // sin envio) y cuantos tickets. Recien ahi se guarda e imprime.
-    setShipping(0);
     setCopies(getDefaultCopies());
     setFinalizing(true);
   }
 
+  // Cruji no usa descuento ni costo de envio (10/12/2026). El recargo POS sigue.
   const productsSubtotal = lines.reduce((sum, line) => sum + line.price * line.qty, 0);
-  const discountPctValue = Math.min(100, Number(discountInput) || 0);
-  const discount = discountPctValue > 0 ? discountLine(productsSubtotal, discountPctValue) : null;
-  const afterDiscount = productsSubtotal + (discount?.price ?? 0);
-  const surcharge = payment === "tarjeta" ? surchargeLine(afterDiscount, card) : null;
+  const surcharge = payment === "tarjeta" ? surchargeLine(productsSubtotal, card) : null;
 
   async function finalize() {
     if (saving) return;
     setSaving(true);
     const extraLines = [
-      ...(discount && discount.price < 0 ? [discount] : []),
-      ...(surcharge && surcharge.price > 0 ? [surcharge] : []),
-      ...(shipping > 0 ? [{ productId: SHIPPING_PRODUCT_ID, name: "Costo de envío", price: shipping, qty: 1, extras: [], removed: [] }] : [])
+      ...(surcharge && surcharge.price > 0 ? [surcharge] : [])
     ];
     const order = await createOrder({
       channel: "mostrador",
       // Con direccion va por delivery; sin direccion, retira en el local.
-      kind: address.trim() || shipping > 0 ? "delivery" : "retiro",
+      kind: address.trim() ? "delivery" : "retiro",
       // Costo de envio (20/11/2026): va como un renglon mas (sin costo, todo ganancia).
       // Recargo de tarjeta (02/12/2026): otro renglon, despues de los productos.
       lines: [...lines, ...extraLines],
@@ -101,8 +93,6 @@ export function NuevoPedidoScreen({ onCreated }: { onCreated: () => void }) {
     setAddress("");
     setPayment("efectivo");
     setCard("sin");
-    setDiscountInput("");
-    setShipping(0);
   }
 
   function closeTicket() {
@@ -213,14 +203,6 @@ export function NuevoPedidoScreen({ onCreated }: { onCreated: () => void }) {
         <div className="modal-backdrop" onClick={() => !saving && setFinalizing(false)}>
           <div className="modal" onClick={(event) => event.stopPropagation()}>
             <h2>Terminar pedido</h2>
-            <p className="hint">🛵 Costo de envío</p>
-            <div className="shipping-options">
-              {SHIPPING_OPTIONS.map((value) => (
-                <button key={value} type="button" className={shipping === value ? "kind-toggle on" : "kind-toggle"} onClick={() => setShipping(value)} disabled={saving}>
-                  {value === 0 ? "Sin envío" : "$ " + value}
-                </button>
-              ))}
-            </div>
             <p className="hint">🖨 ¿Cuántos tickets?</p>
             <div className="seg">
               {([1, 2] as Copies[]).map((value) => (
@@ -229,47 +211,8 @@ export function NuevoPedidoScreen({ onCreated }: { onCreated: () => void }) {
                 </button>
               ))}
             </div>
-            <p className="hint">🏷 Descuento (%)</p>
-            <div className="shipping-options">
-              {[0, 5, 10, 15, 20].map((value) => (
-                <button key={value} type="button" className={discountPctValue === value ? "kind-toggle on" : "kind-toggle"} onClick={() => setDiscountInput(value ? String(value) : "")} disabled={saving}>
-                  {value === 0 ? "Sin descuento" : value + "%"}
-                </button>
-              ))}
-              <input
-                className="discount-input"
-                placeholder="Otro %"
-                inputMode="numeric"
-                autoComplete="off"
-                value={discountInput}
-                onChange={(event) => setDiscountInput(event.target.value.replace(/[^\d]/g, "").slice(0, 3))}
-                disabled={saving}
-              />
-            </div>
-            {(discount && discount.price < 0) || (surcharge && surcharge.price > 0) || shipping > 0 ? (
-              <>
-                <p className="finalize-line">
-                  Productos <span>$ {Math.round(productsSubtotal).toLocaleString("es-UY")}</span>
-                </p>
-                {discount && discount.price < 0 ? (
-                  <p className="finalize-line">
-                    {discount.name} <span>− $ {Math.abs(discount.price).toLocaleString("es-UY")}</span>
-                  </p>
-                ) : null}
-                {surcharge && surcharge.price > 0 ? (
-                  <p className="finalize-line">
-                    {surcharge.name} <span>$ {surcharge.price.toLocaleString("es-UY")}</span>
-                  </p>
-                ) : null}
-                {shipping > 0 ? (
-                  <p className="finalize-line">
-                    Costo de envío <span>$ {shipping.toLocaleString("es-UY")}</span>
-                  </p>
-                ) : null}
-              </>
-            ) : null}
             <p className="finalize-total">
-              Total <b>$ {Math.round(afterDiscount + (surcharge?.price ?? 0) + shipping).toLocaleString("es-UY")}</b>
+              Total <b>$ {Math.round(productsSubtotal + (surcharge?.price ?? 0)).toLocaleString("es-UY")}</b>
             </p>
             <div className="modal-actions">
               <button type="button" className="btn primary" disabled={saving} onClick={() => void finalize()}>
