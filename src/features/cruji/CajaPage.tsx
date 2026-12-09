@@ -45,9 +45,9 @@ export function CajaPage({ onLogout }: { onLogout?: () => void }) {
       <header className="top">
         <div className="brand">
           {/* 19/11/2026: logo y nombre de Cruji. */}
-          <img className="brand-logo" src={import.meta.env.BASE_URL + "app-logo.png"} alt="Cruji" />
+          <img className="brand-logo" src={import.meta.env.BASE_URL + "app-logo.png"} alt="Cruji Pollo" />
           <div>
-            <h1>Cruji</h1>
+            <h1>Cruji Pollo</h1>
             <p>Caja · Mostrador</p>
           </div>
         </div>

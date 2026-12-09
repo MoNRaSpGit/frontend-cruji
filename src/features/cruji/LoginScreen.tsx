@@ -66,8 +66,8 @@ export function LoginScreen({ onReady }: { onReady: () => void }) {
   return (
     <main className="auth">
       <form className="auth-card" onSubmit={(event) => void submit(event)}>
-        <img className="auth-logo" src={import.meta.env.BASE_URL + "app-logo.png"} alt="Cruji" />
-        <h1>Cruji</h1>
+        <img className="auth-logo" src={import.meta.env.BASE_URL + "app-logo.png"} alt="Cruji Pollo" />
+        <h1>Cruji Pollo</h1>
         <p className="auth-sub">Caja · Pedidos · Tickets</p>
 
         <label className="auth-field">

@@ -5,9 +5,9 @@ import type { Order } from "./cruji.types";
 // termica como imagen por QZ Tray. Ancho 576 puntos = papel de 80 mm.
 export const TICKET_BRAND = {
   phone: "092 000 000",
-  name1: "CRUJI",
-  name2: "POLLO CRUJIENTE",
-  band: ["POLLO CRUJIENTE • BURGERS", "PAPAS • BEBIDAS • POSTRES"],
+  name1: "",
+  name2: "CRUJI POLLO",
+  band: ["POLLO CRUJIENTE", "COMBOS"],
   thanks: "¡GRACIAS POR ELEGIRNOS!",
   sub: "Crujiente por fuera, increíble por dentro.",
   instagram: "@cruji",
@@ -167,9 +167,13 @@ export async function renderClienteTicketPng(order: Order): Promise<string> {
   ctx.fillRect(center - phoneWidth / 2 - 64, y - 11, 50, 3);
   ctx.fillRect(center + phoneWidth / 2 + 14, y - 11, 50, 3);
 
-  y += 42;
-  text(TICKET_BRAND.name1, center, 34, 900, "center");
-  y += 50;
+  if (TICKET_BRAND.name1) {
+    y += 42;
+    text(TICKET_BRAND.name1, center, 34, 900, "center");
+    y += 50;
+  } else {
+    y += 58;
+  }
   text(TICKET_BRAND.name2, center, 50, 900, "center");
 
   // Franja negra

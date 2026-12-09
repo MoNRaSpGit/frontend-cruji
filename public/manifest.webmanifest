@@ -1,8 +1,8 @@
 {
   "id": "./?app=cruji-2",
-  "name": "Cruji",
-  "short_name": "Cruji",
-  "description": "Caja, pedidos y tickets de Cruji.",
+  "name": "Cruji Pollo",
+  "short_name": "Cruji Pollo",
+  "description": "Caja, pedidos y tickets de Cruji Pollo.",
   "lang": "es-UY",
   "start_url": "./",
   "scope": "./",

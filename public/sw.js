@@ -2,7 +2,7 @@
 // apenas se instala (skipWaiting + clients.claim) y sirve las navegaciones
 // network-first, asi un reload siempre trae el shell mas nuevo si hay
 // conexion -- y si no hay conexion, cae al shell cacheado.
-const SHELL_CACHE = "cruji-shell-v4";
+const SHELL_CACHE = "cruji-shell-v5";
 
 self.addEventListener("install", () => {
   self.skipWaiting();
