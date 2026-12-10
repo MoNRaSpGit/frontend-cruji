@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PRINTING_ENABLED } from "../cruji.features";
 import { PrintModal } from "../components/PrintModal";
 import { EditOrderModal } from "../components/EditOrderModal";
 import { addRegisterExpense, assignCourier, cancelOrder, closeRegister, deleteRegisterExpense, markDelivered, setOpeningAmount, setOrderKind, useCruji } from "../cruji.store";
@@ -284,9 +285,11 @@ export function PedidosScreen() {
                       <button type="button" className="btn small" onClick={() => setEditing(order)}>
                         ✎ Editar
                       </button>
-                      <button type="button" className="btn small" onClick={() => setTicket(order)}>
-                        🖨 Reimprimir
-                      </button>
+                      {PRINTING_ENABLED && (
+                        <button type="button" className="btn small" onClick={() => setTicket(order)}>
+                          🖨 Reimprimir
+                        </button>
+                      )}
                     </span>
                   </div>
                   {/* Anular (20/11/2026): el pedido deja de sumar en caja y en Mes. */}

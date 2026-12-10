@@ -38,6 +38,12 @@ export function pizzaExtrasFor(product: { category: string; name: string }): Piz
   return PIZZA_EXTRA_LABELS.map((label) => ({ id: label, label, price: big ? 100 : 60, cost: big ? 60 : 30 }));
 }
 
+// Salsas de los combos (11/12/2026): se marcan 0, 1 o más; sin costo.
+export const COMBO_SAUCES = ["Salsa de ajo", "Salsa búfalo", "Salsa de mostaza"] as const;
+export function saucesFor(product: { category: string }): readonly string[] {
+  return product.category === "Combos" ? COMBO_SAUCES : [];
+}
+
 // Costo de envio (20/11/2026): opciones fijas. Va como renglon del pedido con
 // este productId (no es un producto del menu: costo 0, no sale en la comanda).
 export const SHIPPING_OPTIONS = [0, 25, 30, 40, 50] as const;

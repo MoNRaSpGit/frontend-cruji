@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PRINTING_ENABLED } from "../cruji.features";
 import { addClient, registerPayment, useCruji } from "../cruji.store";
 import { dateOf, money, timeOf } from "../cruji.format";
 import { printAccountStatement } from "../cruji.print";
@@ -152,9 +153,11 @@ export function CuentaCorrienteScreen() {
                 </button>
               </div>
               {/* 19/11/2026: imprime el estado de cuenta (lo que debe y sus movimientos). */}
-              <button type="button" className="btn" disabled={printing} onClick={() => void reprint()}>
-                {printing ? "Imprimiendo…" : "🖨 Reimprimir ticket"}
-              </button>
+              {PRINTING_ENABLED && (
+                <button type="button" className="btn" disabled={printing} onClick={() => void reprint()}>
+                  {printing ? "Imprimiendo…" : "🖨 Reimprimir ticket"}
+                </button>
+              )}
               {printMsg && <p className={printMsg.startsWith("✓") ? "hint ok" : "error"}>{printMsg}</p>}
             </div>
           )}

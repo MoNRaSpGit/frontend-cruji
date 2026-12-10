@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ProductPicker } from "../components/ProductPicker";
 import { PrintModal } from "../components/PrintModal";
 import { createOrder, startRegister, useCruji } from "../cruji.store";
-import { ACCOUNTS_ENABLED } from "../cruji.features";
+import { ACCOUNTS_ENABLED, PRINTING_ENABLED } from "../cruji.features";
 import type { Order, OrderLine, Payment } from "../cruji.types";
 import { CARD_SURCHARGE, surchargeLine, type CardType } from "../cruji.menu";
 import { getDefaultCopies, setDefaultCopies, type Copies } from "../cruji.print";
@@ -85,7 +85,8 @@ export function NuevoPedidoScreen({ onCreated }: { onCreated: () => void }) {
     if (!order) return;
     setFinalizing(false);
     setDefaultCopies(copies);
-    setCreated(order);
+    // Sin impresion (PRINTING_ENABLED=false): solo guarda y pasa a la lista de pedidos.
+    if (PRINTING_ENABLED) setCreated(order);
     setLines([]);
     setNote("");
     setClientName("");
@@ -93,6 +94,7 @@ export function NuevoPedidoScreen({ onCreated }: { onCreated: () => void }) {
     setAddress("");
     setPayment("efectivo");
     setCard("sin");
+    if (!PRINTING_ENABLED) onCreated();
   }
 
   function closeTicket() {
@@ -203,20 +205,24 @@ export function NuevoPedidoScreen({ onCreated }: { onCreated: () => void }) {
         <div className="modal-backdrop" onClick={() => !saving && setFinalizing(false)}>
           <div className="modal" onClick={(event) => event.stopPropagation()}>
             <h2>Terminar pedido</h2>
-            <p className="hint">🖨 ¿Cuántos tickets?</p>
-            <div className="seg">
-              {([1, 2] as Copies[]).map((value) => (
-                <button key={value} type="button" className={copies === value ? "on" : ""} onClick={() => setCopies(value)} disabled={saving}>
-                  {value === 1 ? "1 ticket (cliente)" : "2 tickets (+ comanda)"}
-                </button>
-              ))}
-            </div>
+            {PRINTING_ENABLED && (
+              <>
+                <p className="hint">🖨 ¿Cuántos tickets?</p>
+                <div className="seg">
+                  {([1, 2] as Copies[]).map((value) => (
+                    <button key={value} type="button" className={copies === value ? "on" : ""} onClick={() => setCopies(value)} disabled={saving}>
+                      {value === 1 ? "1 ticket (cliente)" : "2 tickets (+ comanda)"}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
             <p className="finalize-total">
               Total <b>$ {Math.round(productsSubtotal + (surcharge?.price ?? 0)).toLocaleString("es-UY")}</b>
             </p>
             <div className="modal-actions">
               <button type="button" className="btn primary" disabled={saving} onClick={() => void finalize()}>
-                {saving ? "Guardando…" : "Guardar e imprimir"}
+                {saving ? "Guardando…" : PRINTING_ENABLED ? "Guardar e imprimir" : "Guardar"}
               </button>
               <button type="button" className="btn" disabled={saving} onClick={() => setFinalizing(false)}>
                 Volver

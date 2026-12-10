@@ -267,6 +267,15 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 
 .extras { display: grid; gap: 8px; margin: 4px 0; }
 .extra { display: flex; justify-content: space-between; align-items: center; background: var(--card-2); border: 1px solid var(--line); border-radius: 12px; padding: 13px 14px; text-align: left; }
+.choice-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.choice, .sauce { display: flex; align-items: center; gap: 10px; background: var(--card-2); border: 2px solid var(--line); border-radius: 12px; padding: 14px 12px; text-align: left; color: var(--muted, inherit); font-weight: 600; }
+.choice i, .sauce i { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border: 2px solid var(--line); font-style: normal; font-size: 14px; font-weight: 800; line-height: 1; }
+.choice i { border-radius: 50%; }
+.sauce i { border-radius: 6px; }
+.choice.on, .sauce.on { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.22); color: inherit; }
+.choice.on i, .sauce.on i { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.sauce-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.sauce { flex-direction: column; justify-content: center; text-align: center; gap: 6px; padding: 12px 6px; }
 .extra.on { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.12); }
 .extra b { color: var(--accent-2); }
 .btn.printed { background: rgba(74, 222, 128, 0.18); color: var(--ok); border-color: var(--ok); opacity: 1; }

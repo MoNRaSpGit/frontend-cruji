@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { pizzaExtrasFor } from "../cruji.menu";
+import { pizzaExtrasFor, saucesFor } from "../cruji.menu";
 import { money } from "../cruji.format";
 import { categoriesOf, productsOf, useCruji } from "../cruji.store";
 import type { OrderLine, Product } from "../cruji.types";
@@ -65,13 +65,16 @@ export function ProductPicker({ lines, onChange, searchOnly = false }: Props) {
   // Eleccion en ingredientes "A / B" (clave = el ingrediente tal cual).
   const [picks, setPicks] = useState<Record<string, string>>({});
   const [modalNote, setModalNote] = useState("");
+  // Salsas marcadas del combo abierto (11/12/2026).
+  const [sauces, setSauces] = useState<string[]>([]);
 
   // Suma una linea; si ya existe igual (mismo producto, extras y "sin") sube la cantidad.
-  function addLine(product: Product, extraIds: string[], removedOnly: string[] = [], swaps: { from: string; to: string }[] = [], itemNote = "") {
+  function addLine(product: Product, extraIds: string[], removedOnly: string[] = [], swaps: { from: string; to: string }[] = [], itemNote = "", sauceList: string[] = []) {
     const extras = pizzaExtrasFor(product).filter((extra) => extraIds.includes(extra.id));
     const extraCost = extras.reduce((sum, extra) => sum + extra.cost, 0);
     let name = extras.length ? product.name + " + " + extras.map((extra) => extra.label.toLowerCase()).join(", ") : product.name;
     if (swaps.length) name += " · con " + swaps.map((swap) => swap.to.toLowerCase()).join(", ");
+    if (sauceList.length) name += " · " + sauceList.map((sauce) => sauce.toLowerCase()).join(", ");
     if (removedOnly.length) name += " · sin " + removedOnly.join(", ");
     // En la comanda: "SIN Cheddar" + "[+] Muzzarella".
     const removedItems = [...removedOnly, ...swaps.map((swap) => swap.from)];
@@ -84,7 +87,7 @@ export function ProductPicker({ lines, onChange, searchOnly = false }: Props) {
     else
       onChange([
         ...lines,
-        { productId: product.id, name, baseName: product.name, price, qty: 1, extras: [...extras.map((extra) => extra.label), ...swapExtras], removed: removedItems, extraCost, note }
+        { productId: product.id, name, baseName: product.name, price, qty: 1, extras: [...extras.map((extra) => extra.label), ...swapExtras, ...sauceList], removed: removedItems, extraCost, note }
       ]);
   }
 
@@ -96,6 +99,7 @@ export function ProductPicker({ lines, onChange, searchOnly = false }: Props) {
       setExtraSearch("");
       setRemoved([]);
       setPicks({});
+      setSauces([]);
       setModalNote("");
       setExtrasFor(product);
     } else {
@@ -295,23 +299,31 @@ export function ProductPicker({ lines, onChange, searchOnly = false }: Props) {
             </h2>
             {(extrasFor.ingredients?.length ?? 0) > 0 && (
               <>
-                <p className="hint">Ingredientes: destildá lo que va SIN.</p>
+                <p className="hint">{extrasFor.ingredients!.every((item) => !!choiceOptions(item)) ? "Elegí una opción:" : "Ingredientes: destildá lo que va SIN."}</p>
                 <div className="extras">
                   {extrasFor.ingredients!.map((item) => {
                     // "A / B" (20/11/2026): se elige uno de los dos (ej: Cheddar / Muzzarella).
                     const options = choiceOptions(item);
                     if (options) {
                       const picked = picks[item] ?? options[0];
-                      return options.map((option) => (
-                        <button
-                          key={item + option}
-                          type="button"
-                          className={picked === option ? "extra on" : "extra off"}
-                          onClick={() => setPicks({ ...picks, [item]: option })}
-                        >
-                          <span>{picked === option ? "● " + option : "○ " + option}</span>
-                        </button>
-                      ));
+                      // Opciones lado a lado: la elegida va llena de color con ✓; la otra, gris neutra.
+                      return (
+                        <div className="choice-row" key={item} role="radiogroup">
+                          {options.map((option) => (
+                            <button
+                              key={option}
+                              type="button"
+                              role="radio"
+                              aria-checked={picked === option}
+                              className={picked === option ? "choice on" : "choice"}
+                              onClick={() => setPicks({ ...picks, [item]: option })}
+                            >
+                              <i aria-hidden="true">{picked === option ? "✓" : ""}</i>
+                              <span>{option}</span>
+                            </button>
+                          ))}
+                        </div>
+                      );
                     }
                     const on = !removed.includes(item);
                     return (
@@ -322,6 +334,29 @@ export function ProductPicker({ lines, onChange, searchOnly = false }: Props) {
                         onClick={() => setRemoved(on ? [...removed, item] : removed.filter((value) => value !== item))}
                       >
                         <span>{on ? "✓ " + item : "SIN " + item}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+            {saucesFor(extrasFor).length > 0 && (
+              <>
+                <p className="hint">Salsas (tocá las que lleva):</p>
+                <div className="sauce-row">
+                  {saucesFor(extrasFor).map((sauce) => {
+                    const on = sauces.includes(sauce);
+                    return (
+                      <button
+                        key={sauce}
+                        type="button"
+                        role="checkbox"
+                        aria-checked={on}
+                        className={on ? "sauce on" : "sauce"}
+                        onClick={() => setSauces(on ? sauces.filter((value) => value !== sauce) : [...sauces, sauce])}
+                      >
+                        <i aria-hidden="true">{on ? "✓" : ""}</i>
+                        <span>{sauce.replace("Salsa de ", "").replace("Salsa ", "")}</span>
                       </button>
                     );
                   })}
@@ -369,7 +404,7 @@ export function ProductPicker({ lines, onChange, searchOnly = false }: Props) {
                     .map((item) => ({ options: choiceOptions(item), picked: picks[item] }))
                     .filter((entry): entry is { options: string[]; picked: string } => !!entry.options && !!entry.picked && entry.picked !== entry.options[0])
                     .map((entry) => ({ from: entry.options[0], to: entry.picked }));
-                  addLine(extrasFor, chosen, removed, swaps, modalNote);
+                  addLine(extrasFor, chosen, removed, swaps, modalNote, sauces);
                   setExtrasFor(null);
                 }}
               >

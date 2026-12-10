@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 
 // Menu del usuario (10/12/2026): icono de persona arriba a la derecha; al tocarlo
 // se abre con Impresora, Color y Cerrar sesion (antes eran botones sueltos).
+import { PRINTING_ENABLED } from "../cruji.features";
+
 export function UserMenu({ username, onPrinter, onColor, onLogout }: { username: string; onPrinter: () => void; onColor: () => void; onLogout?: () => void }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -38,9 +40,11 @@ export function UserMenu({ username, onPrinter, onColor, onLogout }: { username:
       {open ? (
         <div className="user-menu-panel" role="menu">
           <span className="user-menu-name">{username}</span>
-          <button type="button" role="menuitem" onClick={() => pick(onPrinter)}>
-            🖨 Impresora
-          </button>
+          {PRINTING_ENABLED && (
+            <button type="button" role="menuitem" onClick={() => pick(onPrinter)}>
+              🖨 Impresora
+            </button>
+          )}
           <button type="button" role="menuitem" onClick={() => pick(onColor)}>
             🎨 Color
           </button>
