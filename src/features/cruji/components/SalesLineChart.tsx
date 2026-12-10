@@ -10,7 +10,7 @@ const HEIGHT = 230;
 const PAD_X = 28;
 const PAD_TOP = 40;
 const PAD_BOTTOM = 32;
-const COLOR = "#35ffd0";
+const COLOR = "var(--accent)";
 
 function smoothPath(points: Array<{ x: number; y: number }>): string {
   if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;

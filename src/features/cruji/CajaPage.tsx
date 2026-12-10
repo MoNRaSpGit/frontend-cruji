@@ -1,5 +1,8 @@
 import { useState } from "react";
 import { IncomingOrders } from "./components/IncomingOrderModal";
+import { UserMenu } from "./components/UserMenu";
+import { ThemeModal } from "./components/ThemeModal";
+import { applyTheme, getSavedTheme, type CrujiTheme } from "./cruji.theme";
 import { CuentaCorrienteScreen } from "./screens/CuentaCorrienteScreen";
 import { MesScreen } from "./screens/MesScreen";
 import { NuevoPedidoScreen } from "./screens/NuevoPedidoScreen";
@@ -32,6 +35,13 @@ export function CajaPage({ onLogout }: { onLogout?: () => void }) {
   const { orders } = useCruji();
   const [tab, setTab] = useState<Tab>("nuevo");
   const [showPrinter, setShowPrinter] = useState(false);
+  const [showColors, setShowColors] = useState(false);
+  const [theme, setTheme] = useState<CrujiTheme>(getSavedTheme);
+
+  function pickTheme(next: CrujiTheme) {
+    setTheme(next);
+    applyTheme(next, true);
+  }
 
   function openTab(next: Tab) {
     setTab(next);
@@ -53,14 +63,7 @@ export function CajaPage({ onLogout }: { onLogout?: () => void }) {
         </div>
         <div className="row">
           <SyncBadge />
-          <button type="button" className="btn small" onClick={() => setShowPrinter(true)}>
-            🖨 Impresora
-          </button>
-          {onLogout ? (
-            <button type="button" className="btn small" onClick={onLogout}>
-              Salir
-            </button>
-          ) : null}
+          <UserMenu username="Cruji Pollo" onPrinter={() => setShowPrinter(true)} onColor={() => setShowColors(true)} onLogout={onLogout} />
         </div>
       </header>
 
@@ -89,6 +92,7 @@ export function CajaPage({ onLogout }: { onLogout?: () => void }) {
 
       <IncomingOrders orders={incoming} />
       {showPrinter && <PrinterSettings onClose={() => setShowPrinter(false)} />}
+      {showColors && <ThemeModal theme={theme} onPick={pickTheme} onClose={() => setShowColors(false)} />}
     </div>
   );
 }
