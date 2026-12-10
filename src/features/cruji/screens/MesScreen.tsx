@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { LineText } from "../components/LineText";
 import { SalesLineChart } from "../components/SalesLineChart";
 import { useCruji } from "../cruji.store";
 import { businessDate, money, timeOf } from "../cruji.format";
@@ -202,8 +203,7 @@ export function MesScreen() {
                                       .filter((line) => !isSpecialLine(line))
                                       .map((line, index) => (
                                         <li key={index}>
-                                          <b>{line.qty} ×</b> {line.name}
-                                          {line.removed && line.removed.length > 0 ? <small> · SIN {line.removed.join(", ")}</small> : null}
+                                          <b>{line.qty} ×</b> <LineText line={line} />
                                           {line.note ? <small> · {line.note}</small> : null}
                                         </li>
                                       ))}

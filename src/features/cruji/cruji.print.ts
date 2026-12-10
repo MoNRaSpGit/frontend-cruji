@@ -7,7 +7,7 @@ import { getCrujiState } from "./cruji.store";
 // Comanda con "CON ..." (20/11/2026): para un renglon con algun "SIN" devuelve
 // lo que SI lleva (con "A / B" resuelto a la opcion elegida), los agregados
 // pagos aparte y la nota chica de lo que se saco. Sin "SIN" devuelve null.
-function comandaDetail(line: OrderLine): { con: string[]; added: string[]; note: string } | null {
+export function comandaDetail(line: OrderLine): { con: string[]; added: string[]; note: string } | null {
   const removed = line.removed ?? [];
   // 11/12/2026 (Cruji): si el producto tiene ingredientes/opciones, la comanda SIEMPRE los lista ("CON ..."), no solo cuando algo va SIN.
   const product = (getCrujiState().products ?? []).find((item) => item.id === line.productId);

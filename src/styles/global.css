@@ -429,6 +429,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .auth-mood, .auth-spinner { animation: none; } }
 
 /* Nota por producto en el carrito (20/11/2026). */
+.line-title { font-weight: 700; }
+.line-sub { display: block; padding-left: 14px; font-size: 13px; color: var(--muted); }
+.line-sub::before { content: "└ "; opacity: 0.6; }
 .cart-name { display: grid; gap: 3px; min-width: 0; }
 .cart-note { justify-self: start; background: none; border: 0; padding: 0; font-size: 12px; color: var(--accent-2); text-align: left; cursor: pointer; }
 .cart-note.add { color: var(--muted); opacity: 0.8; }

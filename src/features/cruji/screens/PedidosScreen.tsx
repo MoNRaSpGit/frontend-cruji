@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { PRINTING_ENABLED } from "../cruji.features";
+import { LineText } from "../components/LineText";
 import { PrintModal } from "../components/PrintModal";
 import { EditOrderModal } from "../components/EditOrderModal";
 import { addRegisterExpense, assignCourier, cancelOrder, closeRegister, deleteRegisterExpense, markDelivered, setOpeningAmount, setOrderKind, useCruji } from "../cruji.store";
@@ -234,7 +235,7 @@ export function PedidosScreen() {
                   <ul className="order-lines">
                     {order.lines.map((line) => (
                       <li key={line.name + (line.note ?? "")}>
-                        {line.qty} × {line.name} <span className="hint">({money(line.price * line.qty)})</span>
+                        <b>{line.qty} ×</b> <LineText line={line} /> <span className="hint">({money(line.price * line.qty)})</span>
                         {line.note ? <div className="cart-note">📝 {line.note}</div> : null}
                       </li>
                     ))}

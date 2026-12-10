@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 // se abre con Impresora, Color y Cerrar sesion (antes eran botones sueltos).
 import { PRINTING_ENABLED } from "../cruji.features";
 
-export function UserMenu({ username, onPrinter, onColor, onLogout }: { username: string; onPrinter: () => void; onColor: () => void; onLogout?: () => void }) {
+export function UserMenu({ username, onPrinter, onColor, onPlan, onLogout }: { username: string; onPrinter: () => void; onColor: () => void; onPlan: () => void; onLogout?: () => void }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -45,6 +45,9 @@ export function UserMenu({ username, onPrinter, onColor, onLogout }: { username:
               🖨 Impresora
             </button>
           )}
+          <button type="button" role="menuitem" onClick={() => pick(onPlan)}>
+            📦 Plan
+          </button>
           <button type="button" role="menuitem" onClick={() => pick(onColor)}>
             🎨 Color
           </button>

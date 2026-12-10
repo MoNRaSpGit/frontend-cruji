@@ -1,3 +1,4 @@
+import { LineText } from "./LineText";
 import { useState } from "react";
 import { acceptOrder, rejectOrder } from "../cruji.store";
 import { money, timeOf } from "../cruji.format";
@@ -41,7 +42,7 @@ export function IncomingOrders({ orders }: { orders: Order[] }) {
             <ul className="incoming-list">
               {open.lines.map((line) => (
                 <li key={line.name}>
-                  <b>{line.qty} ×</b> {line.name}
+                  <b>{line.qty} ×</b> <LineText line={line} />
                 </li>
               ))}
             </ul>

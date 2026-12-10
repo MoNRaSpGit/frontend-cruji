@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { IncomingOrders } from "./components/IncomingOrderModal";
 import { UserMenu } from "./components/UserMenu";
+import { PlanModal } from "./components/PlanModal";
+import { getSavedPlan, PLAN1_TABS, savePlan, type CrujiPlan } from "./cruji.plan";
 import { ThemeModal } from "./components/ThemeModal";
 import { applyTheme, getSavedTheme, type CrujiTheme } from "./cruji.theme";
 import { CuentaCorrienteScreen } from "./screens/CuentaCorrienteScreen";
@@ -36,11 +38,22 @@ export function CajaPage({ onLogout }: { onLogout?: () => void }) {
   const [tab, setTab] = useState<Tab>("nuevo");
   const [showPrinter, setShowPrinter] = useState(false);
   const [showColors, setShowColors] = useState(false);
+  const [showPlan, setShowPlan] = useState(false);
+  const [plan, setPlan] = useState<CrujiPlan>(getSavedPlan);
   const [theme, setTheme] = useState<CrujiTheme>(getSavedTheme);
 
   function pickTheme(next: CrujiTheme) {
     setTheme(next);
     applyTheme(next, true);
+  }
+
+  // Plan 1: solo Nuevo pedido, Pedidos y Productos. Plan 2: todo.
+  const tabs = plan === 1 ? TABS.filter((item) => PLAN1_TABS.includes(item.id)) : TABS;
+
+  function pickPlan(next: CrujiPlan) {
+    setPlan(next);
+    savePlan(next);
+    if (next === 1 && !PLAN1_TABS.includes(tab)) setTab("nuevo");
   }
 
   function openTab(next: Tab) {
@@ -63,7 +76,7 @@ export function CajaPage({ onLogout }: { onLogout?: () => void }) {
         </div>
         <div className="row">
           <SyncBadge />
-          <UserMenu username="Cruji Pollo" onPrinter={() => setShowPrinter(true)} onColor={() => setShowColors(true)} onLogout={onLogout} />
+          <UserMenu username="Cruji Pollo" onPrinter={() => setShowPrinter(true)} onPlan={() => setShowPlan(true)} onColor={() => setShowColors(true)} onLogout={onLogout} />
         </div>
       </header>
 
@@ -72,15 +85,15 @@ export function CajaPage({ onLogout }: { onLogout?: () => void }) {
       <div className="caja-body">
         <div className="caja-main">
           {tab === "pedidos" && <PedidosScreen />}
-          {tab === "deliveries" && <DeliveriesScreen />}
+          {tab === "deliveries" && plan === 2 && <DeliveriesScreen />}
           {tab === "nuevo" && <NuevoPedidoScreen onCreated={() => setTab("pedidos")} />}
           {ACCOUNTS_ENABLED && tab === "cuenta" && <CuentaCorrienteScreen />}
           {tab === "productos" && <ProductosScreen />}
           {tab === "stock" && <StockScreen />}
-          {tab === "mes" && <MesScreen />}
+          {tab === "mes" && plan === 2 && <MesScreen />}
         </div>
         <nav className="sidebar">
-          {TABS.map((item) => (
+          {tabs.map((item) => (
             <button key={item.id} type="button" className={tab === item.id ? "on" : ""} onClick={() => openTab(item.id)}>
               <span className="side-icon">{item.icon}</span>
               <span className="side-label">{item.label}</span>
@@ -92,6 +105,7 @@ export function CajaPage({ onLogout }: { onLogout?: () => void }) {
 
       <IncomingOrders orders={incoming} />
       {showPrinter && <PrinterSettings onClose={() => setShowPrinter(false)} />}
+      {showPlan && <PlanModal plan={plan} onPick={pickPlan} onClose={() => setShowPlan(false)} />}
       {showColors && <ThemeModal theme={theme} onPick={pickTheme} onClose={() => setShowColors(false)} />}
     </div>
   );

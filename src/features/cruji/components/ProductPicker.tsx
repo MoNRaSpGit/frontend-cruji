@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { LineText } from "./LineText";
 import { pizzaExtrasFor, saucesFor } from "../cruji.menu";
 import { money } from "../cruji.format";
 import { categoriesOf, productsOf, useCruji } from "../cruji.store";
@@ -221,7 +222,7 @@ export function ProductPicker({ lines, onChange, searchOnly = false }: Props) {
         {lines.map((line, index) => (
           <div key={line.name + "|" + (line.note ?? "") + "|" + index} className="cart-row">
             <span className="cart-name">
-              {line.name}
+              <span><LineText line={line} /></span>
               {/* Nota de este producto (20/11/2026): opcional, se toca ✎. */}
               {noteFor === index ? (
                 <input
