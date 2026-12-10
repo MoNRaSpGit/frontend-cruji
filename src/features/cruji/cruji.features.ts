@@ -7,4 +7,4 @@ export const ACCOUNTS_ENABLED = true; // Cruji: cuenta corriente / crédito acti
 // Impresion (11/12/2026): OCULTA por ahora; Cruji se muestra al cliente sin impresora,
 // "Guardar" solo guarda el pedido. No se borro nada: el codigo de QZ/tickets sigue.
 // Para volver a mostrarla, poner true.
-export const PRINTING_ENABLED = true;
+export const PRINTING_ENABLED = false;
