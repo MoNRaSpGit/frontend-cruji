@@ -10,7 +10,8 @@ export function lineParts(line: OrderLine): { title: string; rows: string[] } {
   const rows: string[] = [];
   if (detail.con.length) rows.push("con " + detail.con.join(", ").toLowerCase());
   if (detail.added.length) rows.push("con " + detail.added.join(", ").toLowerCase());
-  if (detail.note) rows.push(detail.note.replace(/ en vez de [^·]*/g, ""));
+  // Del detalle solo se muestra lo que se saco ("sin ..."); el cambio de opcion ya esta en "con ...".
+  for (const part of detail.note.split(" · ")) if (part.startsWith("sin ")) rows.push(part);
   return { title: line.baseName || line.name, rows };
 }
 
