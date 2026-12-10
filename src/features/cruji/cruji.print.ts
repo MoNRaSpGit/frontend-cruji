@@ -9,7 +9,7 @@ import { getCrujiState } from "./cruji.store";
 // pagos aparte y la nota chica de lo que se saco. Sin "SIN" devuelve null.
 function comandaDetail(line: OrderLine): { con: string[]; added: string[]; note: string } | null {
   const removed = line.removed ?? [];
-  if (removed.length === 0) return null;
+  // 11/12/2026 (Cruji): si el producto tiene ingredientes/opciones, la comanda SIEMPRE los lista ("CON ..."), no solo cuando algo va SIN.
   const product = (getCrujiState().products ?? []).find((item) => item.id === line.productId);
   if (!product?.ingredients?.length) return null;
   const extras = line.extras ?? [];
@@ -256,7 +256,7 @@ export function buildComandaEscPos(order: Order): string[] {
     if (detail) {
       for (const item of detail.con) out.push("   " + BOLD_ON + SIZE_TALL + "CON " + item + "\n" + SIZE_NORMAL + BOLD_OFF);
       for (const item of detail.added) out.push("   " + BOLD_ON + SIZE_TALL + "[+] " + item + "\n" + SIZE_NORMAL + BOLD_OFF);
-      for (const row of wrap("(" + detail.note + ")", WIDTH - 3)) out.push("   " + row + "\n");
+      if (detail.note) for (const row of wrap("(" + detail.note + ")", WIDTH - 3)) out.push("   " + row + "\n");
     } else {
       for (const item of line.removed ?? []) out.push("   " + REVERSE_ON + BOLD_ON + SIZE_TALL + " SIN " + REVERSE_OFF + " " + item + "\n" + SIZE_NORMAL + BOLD_OFF);
       for (const item of line.extras ?? []) out.push("   " + BOLD_ON + SIZE_TALL + "[+] " + item + "\n" + SIZE_NORMAL + BOLD_OFF);
