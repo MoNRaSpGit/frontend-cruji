@@ -276,8 +276,15 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .sauce i { border-radius: 6px; }
 .choice.on, .sauce.on { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.22); color: inherit; }
 .choice.on i, .sauce.on i { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.sauce-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.sauce { flex-direction: column; justify-content: center; text-align: center; gap: 6px; padding: 12px 6px; }
+/* Salsas con cantidad (11/12/2026): una fila por salsa con su - / +. */
+.sauce-lines { display: grid; gap: 8px; }
+.sauce-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--card-2); border: 2px solid var(--line); border-radius: 12px; padding: 8px 10px 8px 14px; color: var(--muted, inherit); font-weight: 600; }
+.sauce-line.on { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.22); color: inherit; }
+.sauce-line .sauce-name { text-transform: capitalize; }
+.sauce-stepper { display: flex; align-items: center; gap: 10px; }
+.sauce-stepper button { width: 40px; height: 40px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 22px; font-weight: 800; line-height: 1; display: grid; place-items: center; padding: 0; }
+.sauce-stepper button:disabled { opacity: 0.3; }
+.sauce-stepper b { min-width: 22px; text-align: center; font-size: 18px; }
 .extra.on { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.12); }
 .extra b { color: var(--accent-2); }
 .btn.printed { background: rgba(74, 222, 128, 0.18); color: var(--ok); border-color: var(--ok); opacity: 1; }

@@ -66,11 +66,24 @@ export function ProductPicker({ lines, onChange, searchOnly = false }: Props) {
   // Eleccion en ingredientes "A / B" (clave = el ingrediente tal cual).
   const [picks, setPicks] = useState<Record<string, string>>({});
   const [modalNote, setModalNote] = useState("");
-  // Salsas marcadas del combo abierto (11/12/2026).
-  const [sauces, setSauces] = useState<string[]>([]);
+  // Salsas del combo abierto (11/12/2026): cantidad de cada una (se pueden repetir; la 1ra va incluida).
+  const [sauceCounts, setSauceCounts] = useState<Record<string, number>>({});
+  const sauceTotal = Object.values(sauceCounts).reduce((sum, n) => sum + n, 0);
+  function changeSauce(sauce: string, delta: number) {
+    setSauceCounts((current) => {
+      const total = Object.values(current).reduce((sum, n) => sum + n, 0);
+      const next = Math.max(0, (current[sauce] ?? 0) + delta);
+      if (delta > 0 && total >= 9) return current;
+      return { ...current, [sauce]: next };
+    });
+  }
+  // "Salsa de ajo x2" (repetida) / "Salsa búfalo"; en el orden del menu.
+  function sauceLabels(product: Product): string[] {
+    return saucesFor(product).flatMap((sauce) => ((sauceCounts[sauce] ?? 0) > 0 ? [sauceCounts[sauce] > 1 ? sauce + " x" + sauceCounts[sauce] : sauce] : []));
+  }
 
   // Suma una linea; si ya existe igual (mismo producto, extras y "sin") sube la cantidad.
-  function addLine(product: Product, extraIds: string[], removedOnly: string[] = [], swaps: { from: string; to: string }[] = [], itemNote = "", sauceList: string[] = []) {
+  function addLine(product: Product, extraIds: string[], removedOnly: string[] = [], swaps: { from: string; to: string }[] = [], itemNote = "", sauceList: string[] = [], sauceQty = 0) {
     const extras = pizzaExtrasFor(product).filter((extra) => extraIds.includes(extra.id));
     const extraCost = extras.reduce((sum, extra) => sum + extra.cost, 0);
     let name = extras.length ? product.name + " + " + extras.map((extra) => extra.label.toLowerCase()).join(", ") : product.name;
@@ -80,7 +93,7 @@ export function ProductPicker({ lines, onChange, searchOnly = false }: Props) {
     // En la comanda: "SIN Cheddar" + "[+] Muzzarella".
     const removedItems = [...removedOnly, ...swaps.map((swap) => swap.from)];
     const swapExtras = swaps.map((swap) => swap.to);
-    const price = product.price + extras.reduce((sum, extra) => sum + extra.price, 0) + extraSaucesCost(sauceList.length);
+    const price = product.price + extras.reduce((sum, extra) => sum + extra.price, 0) + extraSaucesCost(sauceQty);
     // Suma al renglon igual (mismo nombre y misma nota); si no, renglon nuevo.
     const note = itemNote.trim() || undefined;
     const sameIndex = lines.findIndex((line) => line.name === name && (line.note ?? "") === (note ?? ""));
@@ -100,7 +113,7 @@ export function ProductPicker({ lines, onChange, searchOnly = false }: Props) {
       setExtraSearch("");
       setRemoved([]);
       setPicks({});
-      setSauces([]);
+      setSauceCounts({});
       setModalNote("");
       setExtrasFor(product);
     } else {
@@ -343,25 +356,29 @@ export function ProductPicker({ lines, onChange, searchOnly = false }: Props) {
             )}
             {saucesFor(extrasFor).length > 0 && (
               <>
-                <p className="hint">Salsas: 1 incluida, cada una de más +{money(EXTRA_SAUCE_PRICE)}</p>
-                <div className="sauce-row">
+                <p className="hint">Salsas: la 1ª va incluida, cada extra +{money(EXTRA_SAUCE_PRICE)}</p>
+                <div className="sauce-lines">
                   {saucesFor(extrasFor).map((sauce) => {
-                    const on = sauces.includes(sauce);
+                    const count = sauceCounts[sauce] ?? 0;
                     return (
-                      <button
-                        key={sauce}
-                        type="button"
-                        role="checkbox"
-                        aria-checked={on}
-                        className={on ? "sauce on" : "sauce"}
-                        onClick={() => setSauces(on ? sauces.filter((value) => value !== sauce) : [...sauces, sauce])}
-                      >
-                        <i aria-hidden="true">{on ? "✓" : ""}</i>
-                        <span>{sauce.replace("Salsa de ", "").replace("Salsa ", "")}</span>
-                      </button>
+                      <div key={sauce} className={count > 0 ? "sauce-line on" : "sauce-line"}>
+                        <span className="sauce-name">{sauce.replace("Salsa de ", "").replace("Salsa ", "")}</span>
+                        <div className="sauce-stepper">
+                          <button type="button" aria-label={"Quitar " + sauce} disabled={count === 0} onClick={() => changeSauce(sauce, -1)}>
+                            −
+                          </button>
+                          <b>{count}</b>
+                          <button type="button" aria-label={"Agregar " + sauce} disabled={sauceTotal >= 9} onClick={() => changeSauce(sauce, 1)}>
+                            +
+                          </button>
+                        </div>
+                      </div>
                     );
                   })}
                 </div>
+                <p className="hint">
+                  {sauceTotal === 0 ? "Sin salsa" : sauceTotal === 1 ? "1 salsa incluida" : "1 incluida + " + (sauceTotal - 1) + " extra · +" + money(extraSaucesCost(sauceTotal))}
+                </p>
               </>
             )}
             {extrasFor.category === "Pizzas" && <p className="hint">¿Querés agregarle algo?</p>}
@@ -405,11 +422,11 @@ export function ProductPicker({ lines, onChange, searchOnly = false }: Props) {
                     .map((item) => ({ options: choiceOptions(item), picked: picks[item] }))
                     .filter((entry): entry is { options: string[]; picked: string } => !!entry.options && !!entry.picked && entry.picked !== entry.options[0])
                     .map((entry) => ({ from: entry.options[0], to: entry.picked }));
-                  addLine(extrasFor, chosen, removed, swaps, modalNote, sauces);
+                  addLine(extrasFor, chosen, removed, swaps, modalNote, sauceLabels(extrasFor), sauceTotal);
                   setExtrasFor(null);
                 }}
               >
-                Agregar · {money(extrasFor.price + pizzaExtrasFor(extrasFor).filter((extra) => chosen.includes(extra.id)).reduce((sum, extra) => sum + extra.price, 0) + extraSaucesCost(sauces.length))}
+                Agregar · {money(extrasFor.price + pizzaExtrasFor(extrasFor).filter((extra) => chosen.includes(extra.id)).reduce((sum, extra) => sum + extra.price, 0) + extraSaucesCost(sauceTotal))}
               </button>
               <button type="button" className="btn" onClick={() => setExtrasFor(null)}>
                 Cancelar
