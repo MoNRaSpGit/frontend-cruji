@@ -1,5 +1,5 @@
 export type Role = "mesas" | "caja";
-export type Channel = "mesa" | "mostrador" | "whatsapp";
+export type Channel = "mesa" | "mostrador" | "whatsapp" | "web";
 export type Kind = "salon" | "delivery" | "retiro";
 export type Status = "por_aceptar" | "aceptado" | "en_camino" | "entregado" | "rechazado";
 export type Payment = "efectivo" | "tarjeta" | "cuenta" | "transferencia"; // "tarjeta" se muestra como POS (20/11/2026)

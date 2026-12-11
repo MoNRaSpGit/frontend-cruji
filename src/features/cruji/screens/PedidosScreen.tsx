@@ -9,7 +9,7 @@ import { localTotal } from "../cruji.menu";
 import type { Order, Status } from "../cruji.types";
 
 
-const CHANNEL_LABEL = { mesa: "Mesa", mostrador: "Mostrador", whatsapp: "WhatsApp" } as const;
+const CHANNEL_LABEL = { mesa: "Mesa", mostrador: "Mostrador", whatsapp: "WhatsApp", web: "Web" } as const;
 const STATUS_LABEL: Record<Status, string> = {
   por_aceptar: "Por aceptar",
   aceptado: "En preparación",
