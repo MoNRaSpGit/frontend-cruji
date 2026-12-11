@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { LineText } from "./LineText";
-import { pizzaExtrasFor, saucesFor } from "../cruji.menu";
+import { EXTRA_SAUCE_PRICE, extraSaucesCost, pizzaExtrasFor, saucesFor } from "../cruji.menu";
 import { money } from "../cruji.format";
 import { categoriesOf, productsOf, useCruji } from "../cruji.store";
 import type { OrderLine, Product } from "../cruji.types";
@@ -80,7 +80,7 @@ export function ProductPicker({ lines, onChange, searchOnly = false }: Props) {
     // En la comanda: "SIN Cheddar" + "[+] Muzzarella".
     const removedItems = [...removedOnly, ...swaps.map((swap) => swap.from)];
     const swapExtras = swaps.map((swap) => swap.to);
-    const price = product.price + extras.reduce((sum, extra) => sum + extra.price, 0);
+    const price = product.price + extras.reduce((sum, extra) => sum + extra.price, 0) + extraSaucesCost(sauceList.length);
     // Suma al renglon igual (mismo nombre y misma nota); si no, renglon nuevo.
     const note = itemNote.trim() || undefined;
     const sameIndex = lines.findIndex((line) => line.name === name && (line.note ?? "") === (note ?? ""));
@@ -343,7 +343,7 @@ export function ProductPicker({ lines, onChange, searchOnly = false }: Props) {
             )}
             {saucesFor(extrasFor).length > 0 && (
               <>
-                <p className="hint">Salsas (tocá las que lleva):</p>
+                <p className="hint">Salsas: 1 incluida, cada una de más +{money(EXTRA_SAUCE_PRICE)}</p>
                 <div className="sauce-row">
                   {saucesFor(extrasFor).map((sauce) => {
                     const on = sauces.includes(sauce);
@@ -409,7 +409,7 @@ export function ProductPicker({ lines, onChange, searchOnly = false }: Props) {
                   setExtrasFor(null);
                 }}
               >
-                Agregar · {money(extrasFor.price + pizzaExtrasFor(extrasFor).filter((extra) => chosen.includes(extra.id)).reduce((sum, extra) => sum + extra.price, 0))}
+                Agregar · {money(extrasFor.price + pizzaExtrasFor(extrasFor).filter((extra) => chosen.includes(extra.id)).reduce((sum, extra) => sum + extra.price, 0) + extraSaucesCost(sauces.length))}
               </button>
               <button type="button" className="btn" onClick={() => setExtrasFor(null)}>
                 Cancelar

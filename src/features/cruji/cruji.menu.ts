@@ -40,6 +40,12 @@ export function pizzaExtrasFor(product: { category: string; name: string }): Piz
 
 // Salsas de los combos (11/12/2026): se marcan 0, 1 o más; sin costo.
 export const COMBO_SAUCES = ["Salsa de ajo", "Salsa búfalo", "Salsa de mostaza"] as const;
+// 11/12/2026: el combo trae 1 salsa incluida; cada salsa de mas suma $40 (igual en la web y el servidor).
+export const INCLUDED_SAUCES = 1;
+export const EXTRA_SAUCE_PRICE = 40;
+export function extraSaucesCost(count: number): number {
+  return Math.max(0, count - INCLUDED_SAUCES) * EXTRA_SAUCE_PRICE;
+}
 export function saucesFor(product: { category: string }): readonly string[] {
   return product.category === "Combos" ? COMBO_SAUCES : [];
 }
