@@ -21,4 +21,5 @@ export function savePlan(plan: CrujiPlan) {
 }
 
 // Pestañas que muestra el plan 1 (el plan 2 muestra todas).
-export const PLAN1_TABS = ["nuevo", "pedidos", "productos"];
+// 11/12/2026: se suma Cuenta corriente al plan 1 (pedido explicito).
+export const PLAN1_TABS = ["nuevo", "pedidos", "cuenta", "productos"];

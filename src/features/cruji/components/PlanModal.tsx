@@ -3,7 +3,7 @@ import type { CrujiPlan } from "../cruji.plan";
 // "Plan" (11/12/2026): al tocar un plan cambian al instante las pestañas que se ven.
 export function PlanModal({ plan, onPick, onClose }: { plan: CrujiPlan; onPick: (plan: CrujiPlan) => void; onClose: () => void }) {
   const options: { id: CrujiPlan; title: string; text: string }[] = [
-    { id: 1, title: "Plan 1", text: "Nuevo pedido, Pedidos y Productos." },
+    { id: 1, title: "Plan 1", text: "Nuevo pedido, Pedidos, Cuenta corriente y Productos." },
     { id: 2, title: "Plan 2", text: "Todo: además Deliveries, Cuenta corriente, Stock y Mes." }
   ];
   return (
