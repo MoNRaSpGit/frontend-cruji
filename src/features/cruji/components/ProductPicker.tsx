@@ -356,7 +356,7 @@ export function ProductPicker({ lines, onChange, searchOnly = false }: Props) {
             )}
             {saucesFor(extrasFor).length > 0 && (
               <>
-                <p className="hint">Salsas: la 1ª va incluida, cada extra +{money(EXTRA_SAUCE_PRICE)}</p>
+                <p className="hint">Salsas extra (el producto ya trae la suya): cada una +{money(EXTRA_SAUCE_PRICE)}</p>
                 <div className="sauce-lines">
                   {saucesFor(extrasFor).map((sauce) => {
                     const count = sauceCounts[sauce] ?? 0;
@@ -377,7 +377,7 @@ export function ProductPicker({ lines, onChange, searchOnly = false }: Props) {
                   })}
                 </div>
                 <p className="hint">
-                  {sauceTotal === 0 ? "Sin salsa" : sauceTotal === 1 ? "1 salsa incluida" : "1 incluida + " + (sauceTotal - 1) + " extra · +" + money(extraSaucesCost(sauceTotal))}
+                  {sauceTotal === 0 ? "Sin salsa extra" : sauceTotal + (sauceTotal === 1 ? " salsa extra" : " salsas extra") + " · +" + money(extraSaucesCost(sauceTotal))}
                 </p>
               </>
             )}
