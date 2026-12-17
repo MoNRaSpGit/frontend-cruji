@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ProfitStat } from "../components/ProfitStat";
 import { LineText } from "../components/LineText";
 import { EditOrderModal } from "../components/EditOrderModal";
 import { cancelOrder, markDelivered, markSent, useCruji } from "../cruji.store";
@@ -20,6 +21,9 @@ export function PedidosSimpleScreen() {
     .filter((order) => inShift(order.createdAt) && order.status !== "rechazado" && order.status !== "por_aceptar")
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.number - a.number);
 
+  const income = today.reduce((sum, order) => sum + localTotal(order), 0);
+  const profit = today.reduce((sum, order) => sum + (localTotal(order) - (order.cost ?? 0)), 0);
+
   function advance(order: Order) {
     if (order.status === "aceptado") markSent(order.id);
     else if (order.status === "en_camino") markDelivered(order.id);
@@ -28,6 +32,14 @@ export function PedidosSimpleScreen() {
   return (
     <section>
       <h2>Pedidos de hoy</h2>
+      <div className="panel-top">
+        <div className="stat hero">
+          <span>Plata que va entrando</span>
+          <b>{money(income)}</b>
+          <small>{today.length} pedidos</small>
+        </div>
+        <ProfitStat profit={profit} />
+      </div>
       <div className="moves">
         {today.length === 0 && <p className="empty">Todavía no hay pedidos hoy.</p>}
         {today.map((order) => {

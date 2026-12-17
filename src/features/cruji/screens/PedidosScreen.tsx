@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { PRINTING_ENABLED, SIMPLE_MODE } from "../cruji.features";
 import { PedidosSimpleScreen } from "./PedidosSimpleScreen";
+import { ProfitStat } from "../components/ProfitStat";
 import { LineText } from "../components/LineText";
 import { PrintModal } from "../components/PrintModal";
 import { EditOrderModal } from "../components/EditOrderModal";
@@ -87,11 +88,7 @@ function PedidosFullScreen() {
           <b>{money(income)}</b>
           <small>{today.length} pedidos</small>
         </div>
-        <div className="stat">
-          <span>Ganancia</span>
-          <b className="ok">{money(profit)}</b>
-          <small>según lo que gana cada producto</small>
-        </div>
+        <ProfitStat profit={profit} />
         {/* Caja (19/11/2026): caja inicial y gastos del turno. */}
         <button type="button" className="stat stat-button" onClick={startOpening}>
           <span>Caja inicial ✎</span>
