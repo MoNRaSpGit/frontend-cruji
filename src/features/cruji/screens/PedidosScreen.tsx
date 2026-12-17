@@ -1,11 +1,10 @@
 import { useState } from "react";
 import { PRINTING_ENABLED, SIMPLE_MODE } from "../cruji.features";
-import { PedidosSimpleScreen } from "./PedidosSimpleScreen";
 import { ProfitStat } from "../components/ProfitStat";
 import { LineText } from "../components/LineText";
 import { PrintModal } from "../components/PrintModal";
 import { EditOrderModal } from "../components/EditOrderModal";
-import { addRegisterExpense, assignCourier, cancelOrder, closeRegister, deleteRegisterExpense, markDelivered, setOpeningAmount, setOrderKind, useCruji } from "../cruji.store";
+import { addRegisterExpense, assignCourier, cancelOrder, closeRegister, deleteRegisterExpense, markDelivered, markSent, setOpeningAmount, setOrderKind, useCruji } from "../cruji.store";
 import { isSameDay, money, timeOf } from "../cruji.format";
 import { localTotal } from "../cruji.menu";
 import type { Order, Status } from "../cruji.types";
@@ -19,15 +18,13 @@ const STATUS_LABEL: Record<Status, string> = {
   entregado: "Entregado",
   rechazado: "Rechazado"
 };
+// Modo simple (17/12/2026): "En camino" se llama "Enviado" y el estado se avanza tocandolo.
+const statusText = (status: Status) => (SIMPLE_MODE && status === "en_camino" ? "Enviado" : STATUS_LABEL[status]);
 const PAYMENT_LABEL = { efectivo: "Efectivo", tarjeta: "POS", cuenta: "Cuenta corriente", transferencia: "Transferencia" } as const;
 
 // Panel de control: arriba lo que entra y la ganancia; abajo los movimientos
 // (pedido 1, 2, 3…) comprimidos. Al tocar uno se abre todo el detalle.
 export function PedidosScreen() {
-  return SIMPLE_MODE ? <PedidosSimpleScreen /> : <PedidosFullScreen />;
-}
-
-function PedidosFullScreen() {
   const { orders, couriers, register } = useCruji();
   const [openId, setOpenId] = useState<string | null>(null);
   const [ticket, setTicket] = useState<Order | null>(null);
@@ -216,7 +213,21 @@ function PedidosFullScreen() {
                 <b className="move-num">Pedido #{order.number}</b>
                 <span className="move-who">{order.table ? "Mesa " + order.table : order.clientName || CHANNEL_LABEL[order.channel]}</span>
                 <span className="move-time">{timeOf(order.createdAt)}</span>
-                <span className={"status " + order.status}>{STATUS_LABEL[order.status]}</span>
+                {SIMPLE_MODE && (order.status === "aceptado" || order.status === "en_camino") ? (
+                  <span
+                    role="button"
+                    className={"status status-click " + order.status}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      if (order.status === "aceptado") markSent(order.id);
+                      else markDelivered(order.id);
+                    }}
+                  >
+                    {statusText(order.status)} ›
+                  </span>
+                ) : (
+                  <span className={"status " + order.status}>{statusText(order.status)}</span>
+                )}
                 <b className="move-total">{money(order.total)}</b>
                 <span className="move-arrow">{open ? "▴" : "▾"}</span>
               </button>
@@ -244,6 +255,20 @@ function PedidosFullScreen() {
                   </ul>
                   {order.note && <p className="note">📝 {order.note}</p>}
 
+                  {SIMPLE_MODE ? (
+                    // Modo simple: sin delivery ni repartidores; el estado avanza En preparación > Enviado > Entregado.
+                    order.status === "aceptado" || order.status === "en_camino" ? (
+                      <button
+                        type="button"
+                        className={"status-btn " + order.status}
+                        onClick={() => (order.status === "aceptado" ? markSent(order.id) : markDelivered(order.id))}
+                      >
+                        {statusText(order.status)}
+                        <small>{order.status === "aceptado" ? "Tocá para marcar Enviado" : "Tocá para marcar Entregado"}</small>
+                      </button>
+                    ) : null
+                  ) : (
+                    <>
                   {/* 19/11/2026: elegir mostrador o delivery mientras se prepara. */}
                   {order.status === "aceptado" && order.kind !== "salon" && (
                     // Un solo botoncito: por defecto es mostrador; tocarlo lo pasa a delivery (y otra vez lo vuelve).
@@ -279,6 +304,8 @@ function PedidosFullScreen() {
                         Marcar entregado
                       </button>
                     </div>
+                  )}
+                    </>
                   )}
                   {order.status === "entregado" && courier && <p className="hint">Entregado por {courier.name}</p>}
 

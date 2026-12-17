@@ -549,26 +549,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .theme-swatch { height: 46px; border-radius: 12px; display: flex; align-items: flex-end; gap: 6px; padding: 8px; border: 1px solid rgba(128, 128, 128, 0.3); }
 .theme-swatch i { width: 18px; height: 18px; border-radius: 50%; display: block; }
 
-/* Modo simple (17/12/2026): Pedidos en tarjetas limpias. Boton de estado grande: En preparacion > Enviado > Entregado. */
-.psimple-top { margin: 6px 0 16px; }
-.pcards { display: grid; gap: 14px; grid-template-columns: 1fr; }
-@media (min-width: 900px) { .pcards { grid-template-columns: 1fr 1fr; } }
-.pcard { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--accent-2); border-radius: 16px; padding: 16px; display: grid; gap: 12px; align-content: start; }
-.pcard.en_camino { border-left-color: #7dd3fc; }
-.pcard.entregado { border-left-color: var(--ok); opacity: 0.8; }
-.pcard-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-.pcard-num { font-size: 20px; margin-right: 8px; color: var(--accent-2); }
-.pcard-name { font-size: 18px; font-weight: 700; }
-.pcard-time { color: var(--muted); font-size: 14px; }
-.pcard-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 16px; }
-.pcard-lines li { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: baseline; }
-.pcard-qty { color: var(--accent-2); }
-.pcard-note { display: block; color: var(--muted); font-size: 13px; }
-.pcard-meta { display: grid; gap: 4px; padding: 10px 12px; border-radius: 12px; background: var(--card-2); font-size: 14px; }
-.pcard-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
-.pcard-total { font-size: 22px; }
-.pcard-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px dashed var(--line); }
-.status-btn { display: grid; justify-items: center; gap: 2px; min-width: 150px; flex: 1; max-width: 240px; padding: 12px 16px; border-radius: 14px; border: 0; font-size: 17px; font-weight: 800; cursor: pointer; background: rgba(255, 179, 71, 0.2); color: var(--accent-2); }
+/* Modo simple (17/12/2026): boton de estado (En preparacion > Enviado > Entregado). */
+.status-click { cursor: pointer; }
+.status-btn { display: grid; justify-items: center; gap: 2px; width: 100%; max-width: 280px; padding: 12px 16px; border-radius: 14px; border: 0; font-size: 17px; font-weight: 800; cursor: pointer; background: rgba(255, 179, 71, 0.2); color: var(--accent-2); }
 .status-btn small { font-size: 11px; font-weight: 600; opacity: 0.8; }
 .status-btn.en_camino { background: rgba(125, 211, 252, 0.2); color: #7dd3fc; }
-.status-btn.entregado { background: rgba(74, 222, 128, 0.2); color: var(--ok); cursor: default; }
