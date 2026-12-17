@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { PRINTING_ENABLED } from "../cruji.features";
+import { PRINTING_ENABLED, SIMPLE_MODE } from "../cruji.features";
+import { PedidosSimpleScreen } from "./PedidosSimpleScreen";
 import { LineText } from "../components/LineText";
 import { PrintModal } from "../components/PrintModal";
 import { EditOrderModal } from "../components/EditOrderModal";
@@ -22,6 +23,10 @@ const PAYMENT_LABEL = { efectivo: "Efectivo", tarjeta: "POS", cuenta: "Cuenta co
 // Panel de control: arriba lo que entra y la ganancia; abajo los movimientos
 // (pedido 1, 2, 3…) comprimidos. Al tocar uno se abre todo el detalle.
 export function PedidosScreen() {
+  return SIMPLE_MODE ? <PedidosSimpleScreen /> : <PedidosFullScreen />;
+}
+
+function PedidosFullScreen() {
   const { orders, couriers, register } = useCruji();
   const [openId, setOpenId] = useState<string | null>(null);
   const [ticket, setTicket] = useState<Order | null>(null);

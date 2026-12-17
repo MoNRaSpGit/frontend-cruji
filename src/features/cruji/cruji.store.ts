@@ -147,7 +147,7 @@ export async function createOrder(input: NewOrderInput): Promise<Order | null> {
   return made;
 }
 
-function patchOrder(id: string, body: { action: "accept" | "reject" | "courier" | "delivered" | "kind" | "cancel"; courierId?: number; kind?: "retiro" | "delivery" }) {
+function patchOrder(id: string, body: { action: "accept" | "reject" | "courier" | "sent" | "delivered" | "kind" | "cancel"; courierId?: number; kind?: "retiro" | "delivery" }) {
   void write("/cruji/orders/" + encodeURIComponent(id), "PATCH", body);
 }
 
@@ -164,6 +164,11 @@ export function rejectOrder(id: string) {
 export function assignCourier(id: string, courierId: number) {
   trackActivity("accion", "Repartidor asignado");
   patchOrder(id, { action: "courier", courierId });
+}
+
+export function markSent(id: string) {
+  trackActivity("accion", "Pedido marcado como enviado");
+  patchOrder(id, { action: "sent" });
 }
 
 export function markDelivered(id: string) {

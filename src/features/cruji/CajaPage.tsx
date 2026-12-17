@@ -16,7 +16,7 @@ import { SyncBadge } from "./components/SyncBadge";
 import { PrinterSettings } from "./components/PrinterSettings";
 import { trackActivity } from "../../shared/state/activityLog";
 import { useCruji } from "./cruji.store";
-import { ACCOUNTS_ENABLED } from "./cruji.features";
+import { ACCOUNTS_ENABLED, SIMPLE_MODE } from "./cruji.features";
 
 type Tab = "pedidos" | "nuevo" | "deliveries" | "cuenta" | "productos" | "stock" | "mes";
 
@@ -48,7 +48,8 @@ export function CajaPage({ onLogout }: { onLogout?: () => void }) {
   }
 
   // Plan 1: solo Nuevo pedido, Pedidos y Productos. Plan 2: todo.
-  const tabs = plan === 1 ? TABS.filter((item) => PLAN1_TABS.includes(item.id)) : TABS;
+  // Modo simple: solo Nuevo pedido y Pedidos (cruji.features.ts).
+  const tabs = SIMPLE_MODE ? TABS.filter((item) => item.id === "nuevo" || item.id === "pedidos") : plan === 1 ? TABS.filter((item) => PLAN1_TABS.includes(item.id)) : TABS;
 
   function pickPlan(next: CrujiPlan) {
     setPlan(next);

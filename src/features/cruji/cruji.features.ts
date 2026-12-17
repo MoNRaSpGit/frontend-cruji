@@ -8,3 +8,8 @@ export const ACCOUNTS_ENABLED = true; // Cruji: cuenta corriente / crédito acti
 // "Guardar" solo guarda el pedido. No se borro nada: el codigo de QZ/tickets sigue.
 // Para volver a mostrarla, poner true.
 export const PRINTING_ENABLED = false;
+
+// Modo simple (17/12/2026): para mostrarle Cruji al cliente. Solo 2 pestañas (Nuevo pedido y
+// Pedidos); en Pedidos cada pedido tiene un boton de estado (En preparacion > Enviado > Entregado)
+// y no hay repartidores, caja ni panel. No se borro nada: para volver a lo completo, poner false.
+export const SIMPLE_MODE = true;
