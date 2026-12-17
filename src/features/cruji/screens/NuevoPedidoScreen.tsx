@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ProductPicker } from "../components/ProductPicker";
 import { PrintModal } from "../components/PrintModal";
 import { createOrder, startRegister, useCruji } from "../cruji.store";
-import { ACCOUNTS_ENABLED, PRINTING_ENABLED } from "../cruji.features";
+import { ACCOUNTS_ENABLED, PRINTING_ENABLED, SIMPLE_MODE } from "../cruji.features";
 import type { Order, OrderLine, Payment } from "../cruji.types";
 import { CARD_SURCHARGE, surchargeLine, type CardType } from "../cruji.menu";
 import { getDefaultCopies, setDefaultCopies, type Copies } from "../cruji.print";
@@ -52,6 +52,12 @@ export function NuevoPedidoScreen({ onCreated }: { onCreated: () => void }) {
     setError("");
     // 20/11/2026: ultima pregunta antes de guardar: costo de envio (por defecto
     // sin envio) y cuantos tickets. Recien ahi se guarda e imprime.
+    // Modo simple (17/12/2026): "Ingresar pedido" guarda e imprime ticket + comanda de una, sin preguntar.
+    if (SIMPLE_MODE) {
+      setDefaultCopies(2);
+      await finalize();
+      return;
+    }
     setCopies(getDefaultCopies());
     setFinalizing(true);
   }
@@ -84,7 +90,7 @@ export function NuevoPedidoScreen({ onCreated }: { onCreated: () => void }) {
     // Si no se pudo guardar, el formulario queda como estaba para reintentar.
     if (!order) return;
     setFinalizing(false);
-    setDefaultCopies(copies);
+    if (!SIMPLE_MODE) setDefaultCopies(copies);
     // Sin impresion (PRINTING_ENABLED=false): solo guarda y pasa a la lista de pedidos.
     if (PRINTING_ENABLED) setCreated(order);
     setLines([]);
