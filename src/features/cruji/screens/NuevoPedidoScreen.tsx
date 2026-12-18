@@ -4,7 +4,7 @@ import { PrintModal } from "../components/PrintModal";
 import { createOrder, startRegister, useCruji } from "../cruji.store";
 import { ACCOUNTS_ENABLED, PRINTING_ENABLED, SIMPLE_MODE } from "../cruji.features";
 import type { Order, OrderLine, Payment } from "../cruji.types";
-import { CARD_SURCHARGE, surchargeLine, type CardType } from "../cruji.menu";
+import { surchargeLine, type CardType } from "../cruji.menu";
 import { getDefaultCopies, setDefaultCopies, type Copies } from "../cruji.print";
 
 // La caja ingresa el pedido que llega por WhatsApp o en el mostrador.
@@ -118,7 +118,6 @@ export function NuevoPedidoScreen({ onCreated }: { onCreated: () => void }) {
               se eligen solo en la lista de cuenta corriente (abajo). */}
           <input placeholder="Nuevo cliente" autoComplete="off" value={clientName} onChange={(event) => setClientName(event.target.value)} />
           <input placeholder="Dirección" autoComplete="off" value={address} onChange={(event) => setAddress(event.target.value)} />
-          <input placeholder="Teléfono" inputMode="tel" autoComplete="off" value={phone} onChange={(event) => setPhone(event.target.value)} />
         </div>
 
         <div className="seg">
@@ -128,15 +127,7 @@ export function NuevoPedidoScreen({ onCreated }: { onCreated: () => void }) {
             </button>
           ))}
         </div>
-        {payment === "tarjeta" && (
-          <div className="seg">
-            {(Object.keys(CARD_SURCHARGE) as CardType[]).map((value) => (
-              <button key={value} type="button" className={card === value ? "on" : ""} onClick={() => setCard(value)}>
-                {value === "sin" ? "0%" : (value === "debito" ? "Débito" : "Crédito") + " (+" + CARD_SURCHARGE[value].pct + "%)"}
-              </button>
-            ))}
-          </div>
-        )}
+        {/* 18/12/2026 (pedido explicito): POS sin recargo; se saco la eleccion 0% / Debito +7% / Credito +15%. */}
         {/* Cuenta corriente (18/11/2026): en el renglon de abajo, una lista a lo
             ancho con los clientes de cuenta corriente, solo para elegir uno. */}
         {payment === "cuenta" && (
