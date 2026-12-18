@@ -92,6 +92,8 @@ function drawIcon(ctx: CanvasRenderingContext2D, name: keyof typeof ICONS, x: nu
   ctx.restore();
 }
 
+let logoPromise: Promise<HTMLImageElement | null> | null = null;
+
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const image = new Image();
@@ -151,7 +153,9 @@ export async function renderClienteTicketPng(order: Order): Promise<string> {
   };
 
   // Logo
-  const logo = await loadImage(import.meta.env.BASE_URL + "ticket-logo.png");
+  // El logo se carga una sola vez y queda en memoria (antes se bajaba en cada ticket).
+  logoPromise ??= loadImage(import.meta.env.BASE_URL + "ticket-logo.png");
+  const logo = await logoPromise;
   if (logo) {
     const size = 290;
     const height = (logo.height / logo.width) * size;

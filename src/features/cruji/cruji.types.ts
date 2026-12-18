@@ -48,6 +48,9 @@ export type CrujiState = {
   register?: Register | null;
   // Stock de bebidas (01/12/2026): cuantas quedan por producto (puede ser negativo).
   stock?: Record<string, number>;
+  // Mes (18/12/2026): total y ganancia por dia comercial ("2026-11-03"), 6 meses, sumados en el servidor.
+  // Los pedidos completos llegan solo desde el 1ro del mes pasado (para que la app sea liviana).
+  dailyTotals?: Record<string, { total: number; profit: number }>;
 };
 
 export type RegisterExpense = { id: number; description: string; amount: number; createdAt: string };

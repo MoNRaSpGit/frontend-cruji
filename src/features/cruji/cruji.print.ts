@@ -300,24 +300,22 @@ export async function printOrder(order: Order, copies: Copies): Promise<PrintRes
   }
   if (!printer) throw new Error("No hay impresora elegida. Tocá \"🖨 Impresora\" arriba y elegila.");
   const config = qz.configs.create(printer, { encoding: "CP437" });
+  // 18/12/2026 (pedido explicito: "esta super lenta"): ticket y comanda van en UN SOLO trabajo de
+  // impresion. Antes eran dos qz.print seguidos y cada uno pedia su firma al servidor (ida y vuelta
+  // a Render cada vez). El ticket del cliente va como imagen (diseño de la dueña); si la impresora
+  // no acepta la imagen, sale todo en texto.
+  const comanda = tickets.includes("comanda") ? buildComandaEscPos(order).map(plainText) : [];
   try {
-    for (const ticket of tickets) {
-      if (ticket === "cliente") {
-        // 19/11/2026: ticket con el diseño de la dueña, como imagen. Si la
-        // impresora no acepta la imagen, sale el ticket de texto de siempre.
-        try {
-          const png = await renderClienteTicketPng(order);
-          await qz.print(config, [
-            INIT,
-            { type: "raw", format: "image", flavor: "base64", data: png, options: { language: "ESCPOS", dotDensity: "double" } },
-            CUT
-          ]);
-        } catch {
-          await qz.print(config, buildClienteEscPos(order).map(plainText));
-        }
-      } else {
-        await qz.print(config, buildComandaEscPos(order).map(plainText));
-      }
+    try {
+      const png = await renderClienteTicketPng(order);
+      await qz.print(config, [
+        INIT,
+        { type: "raw", format: "image", flavor: "base64", data: png, options: { language: "ESCPOS", dotDensity: "double" } },
+        CUT,
+        ...comanda
+      ]);
+    } catch {
+      await qz.print(config, [...buildClienteEscPos(order).map(plainText), ...comanda]);
     }
   } catch (error) {
     throw new Error(`No se pudo imprimir en "${printer}". ${error instanceof Error ? error.message : ""}`.trim());

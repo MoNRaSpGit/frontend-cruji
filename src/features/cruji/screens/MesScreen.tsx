@@ -4,7 +4,7 @@ import { SalesLineChart } from "../components/SalesLineChart";
 import { useCruji } from "../cruji.store";
 import { businessDate, money, timeOf } from "../cruji.format";
 import { DISCOUNT_PRODUCT_ID, isSpecialLine, localTotal, SURCHARGE_PRODUCT_ID } from "../cruji.menu";
-import type { Courier, Order, Payment } from "../cruji.types";
+import type { Courier, CrujiState, Order, Payment } from "../cruji.types";
 
 // Igual que el "Mes" de Joker: selector de mes, total y ganancia, semanas
 // desplegables con sus dias y, abajo, el grafico historico por mes.
@@ -27,29 +27,15 @@ function dayTotals(year: number, month: number, orders: Order[], now: Date, fiel
   return totals;
 }
 
-// Meses de EJEMPLO (18/12/2026, pedido explicito): para mostrar como funciona Mes. Octubre y noviembre
-// de 2026 salen con valores inventados SOLO si ese mes no tiene pedidos reales. Cuando haya pedidos
-// de verdad en esos meses, se usan los reales y esto no se ve. Los valores son fijos (no cambian
-// al recargar): mas movimiento viernes a domingo, menos a principio de semana.
-const DEMO_MONTHS = new Set(["2026-9", "2026-10"]);
-const DEMO_WEEKDAY_FACTOR = [1.25, 0.6, 0.7, 0.8, 0.95, 1.35, 1.5]; // domingo a sabado
-const DEMO_PROFIT_RATIO = 0.38;
-
-function demoDayTotals(year: number, month: number, field: "total" | "profit"): number[] {
+// Totales por dia del mes (18/12/2026): vienen sumados del servidor (dailyTotals, 6 meses) asi la app
+// no tiene que bajar todos los pedidos viejos. Con un servidor viejo (sin dailyTotals) se suman los pedidos.
+function monthValues(year: number, month: number, orders: Order[], now: Date, field: "total" | "profit", daily: CrujiState["dailyTotals"]) {
+  if (!daily) return dayTotals(year, month, orders, now, field);
   const days = new Date(year, month + 1, 0).getDate();
   return Array.from({ length: days }, (_, index) => {
-    const day = index + 1;
-    const noise = 0.85 + (((day * 37 + month * 11) % 17) / 17) * 0.3;
-    const total = Math.round((6800 * DEMO_WEEKDAY_FACTOR[new Date(year, month, day).getDay()] * noise) / 10) * 10;
-    return field === "total" ? total : Math.round(total * DEMO_PROFIT_RATIO);
+    const key = year + "-" + String(month + 1).padStart(2, "0") + "-" + String(index + 1).padStart(2, "0");
+    return daily[key]?.[field] ?? 0;
   });
-}
-
-// Totales por dia del mes: los reales; si no hay ninguno y el mes es de ejemplo, los de ejemplo.
-function monthValues(year: number, month: number, orders: Order[], now: Date, field: "total" | "profit" = "total") {
-  const real = dayTotals(year, month, orders, now, field);
-  if (real.every((value) => value === 0) && DEMO_MONTHS.has(year + "-" + month)) return { values: demoDayTotals(year, month, field), demo: true };
-  return { values: real, demo: false };
 }
 
 // 02/12/2026 (pedido de la duena): venta = todo pedido ingresado que no este
@@ -90,15 +76,15 @@ function kindLabel(order: Order, couriers: Courier[]) {
 }
 
 export function MesScreen() {
-  const { orders, couriers } = useCruji();
+  const { orders, couriers, dailyTotals } = useCruji();
   const [openDay, setOpenDay] = useState<string | null>(null);
   const now = businessDate(); // dia comercial (corte 3 am)
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth());
   const [openWeeks, setOpenWeeks] = useState<Set<number>>(new Set([1]));
 
-  const { values: totals, demo: isDemo } = monthValues(year, month, orders, now);
-  const profits = monthValues(year, month, orders, now, "profit").values;
+  const totals = monthValues(year, month, orders, now, "total", dailyTotals);
+  const profits = monthValues(year, month, orders, now, "profit", dailyTotals);
   const monthTotal = totals.reduce((sum, value) => sum + value, 0);
   const monthProfit = profits.reduce((sum, value) => sum + value, 0);
 
@@ -117,7 +103,7 @@ export function MesScreen() {
 
   const history = Array.from({ length: 6 }, (_, index) => {
     const date = new Date(now.getFullYear(), now.getMonth() - (5 - index), 1);
-    const total = monthValues(date.getFullYear(), date.getMonth(), orders, now).values.reduce((sum, value) => sum + value, 0);
+    const total = monthValues(date.getFullYear(), date.getMonth(), orders, now, "total", dailyTotals).reduce((sum, value) => sum + value, 0);
     return { key: date.getFullYear() + "-" + date.getMonth(), label: MONTH_SHORT[date.getMonth()], total, highlight: index === 5 };
   });
 
@@ -153,8 +139,6 @@ export function MesScreen() {
           </button>
         </div>
       </div>
-
-      {isDemo && <p className="hint mes-demo">Datos de ejemplo, para mostrar cómo funciona. Se reemplazan solos cuando haya pedidos de ese mes.</p>}
 
       <div className="panel-top">
         <div className="stat hero">
@@ -198,10 +182,10 @@ export function MesScreen() {
                       <tr
                         key={item.day}
                         className={(item.total === 0 ? "empty-row" : "day-row") + (dayOpen ? " day-open" : "")}
-                        onClick={item.total === 0 || isDemo ? undefined : () => setOpenDay(dayOpen ? null : dayKey)}
+                        onClick={item.total === 0 ? undefined : () => setOpenDay(dayOpen ? null : dayKey)}
                       >
                         <td>
-                          {item.total === 0 || isDemo ? "" : dayOpen ? "▾ " : "▸ "}
+                          {item.total === 0 ? "" : dayOpen ? "▾ " : "▸ "}
                           {item.weekday}
                         </td>
                         <td>{item.date}</td>
@@ -212,7 +196,9 @@ export function MesScreen() {
                         <tr key={item.day + "-detail"} className="day-detail">
                           <td colSpan={4}>
                             <p className="hint">
-                              {detail.length} {detail.length === 1 ? "pedido" : "pedidos"}
+                              {detail.length === 0
+                                ? "El detalle de cada pedido se ve desde el 1ro del mes pasado. De este día queda el total."
+                                : detail.length + " " + (detail.length === 1 ? "pedido" : "pedidos")}
                             </p>
                             {detail.map((order) => {
                               const shipping = order.total - localTotal(order);

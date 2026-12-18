@@ -70,6 +70,8 @@ function adopt(reply: ServerReply) {
 
 async function poll() {
   if (!getToken()) return; // sin sesion no se consulta nada
+  // Mientras se guarda algo, no se pisa la pantalla con una respuesta vieja (ver patchOrder).
+  if (inflight > 0) return;
   try {
     const reply = await api(version >= 0 ? "/cruji/state?since=" + version : "/cruji/state");
     if (reply.unchanged) setStatus("en-linea");
@@ -80,7 +82,10 @@ async function poll() {
 }
 
 // Escritura: llama al endpoint; si falla, avisa y no cambia nada en pantalla.
+let inflight = 0;
+
 async function write(path: string, method: string, body?: unknown): Promise<ServerReply | null> {
+  inflight += 1;
   try {
     const reply = await api(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
     adopt(reply);
@@ -89,6 +94,8 @@ async function write(path: string, method: string, body?: unknown): Promise<Serv
     // Cartel propio de CRUJI (no el de Windows/navegador).
     void showNotice(error instanceof Error ? error.message : "No se pudo guardar.");
     return null;
+  } finally {
+    inflight -= 1;
   }
 }
 
@@ -147,8 +154,39 @@ export async function createOrder(input: NewOrderInput): Promise<Order | null> {
   return made;
 }
 
-function patchOrder(id: string, body: { action: "accept" | "reject" | "courier" | "sent" | "delivered" | "kind" | "cancel"; courierId?: number; kind?: "retiro" | "delivery" }) {
-  void write("/cruji/orders/" + encodeURIComponent(id), "PATCH", body);
+type OrderPatch = { action: "accept" | "reject" | "courier" | "sent" | "delivered" | "kind" | "cancel"; courierId?: number; kind?: "retiro" | "delivery" };
+
+// Lo que el servidor va a hacer con el pedido, aplicado ya en pantalla (ver patchOrder).
+function applyPatch(order: Order, body: OrderPatch): Order {
+  switch (body.action) {
+    case "accept":
+      return order.status === "por_aceptar" ? { ...order, status: "aceptado" } : order;
+    case "reject":
+    case "cancel":
+      return { ...order, status: "rechazado" };
+    case "kind":
+      return body.kind ? { ...order, kind: body.kind, courierId: null } : order;
+    case "courier":
+      return { ...order, courierId: body.courierId ?? order.courierId, status: "en_camino" };
+    case "sent":
+      return { ...order, status: "en_camino" };
+    case "delivered":
+      return { ...order, status: "entregado", deliveredAt: new Date().toISOString() };
+  }
+}
+
+// 18/12/2026 (pedido explicito: "cuando cambiamos los estados esta lento"): el cambio se ve AL
+// INSTANTE en pantalla y se guarda en el servidor por detras. Si el servidor no lo acepta, avisa
+// y la pantalla vuelve a lo que diga el servidor.
+function patchOrder(id: string, body: OrderPatch) {
+  state = { ...state, orders: state.orders.map((order) => (order.id === id ? applyPatch(order, body) : order)) };
+  emit();
+  void write("/cruji/orders/" + encodeURIComponent(id), "PATCH", body).then((reply) => {
+    if (!reply) {
+      version = -1;
+      void poll();
+    }
+  });
 }
 
 export function acceptOrder(id: string) {

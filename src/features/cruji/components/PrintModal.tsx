@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { getDefaultCopies, printOrder, setDefaultCopies, type Copies, type PrintResult } from "../cruji.print";
+import { printOrder, setDefaultCopies, type PrintResult } from "../cruji.print";
 import type { Order } from "../cruji.types";
 import { ComandaPreview, TicketClientePreview } from "./TicketPreviews";
 
 type Props = {
   order: Order;
-  // true: imprime apenas se abre (al ingresar un pedido). false: primero se elige
-  // 1 o 2 tickets y se toca Imprimir (reimprimir desde Pedidos).
+  // true: imprime apenas se abre (al ingresar un pedido). false: se toca Imprimir (reimprimir desde Pedidos).
+  // 18/12/2026 (pedido explicito): ya no se elige 1 o 2 tickets; siempre sale el ticket del cliente y la comanda.
   autoPrint: boolean;
   onClose: () => void;
 };
@@ -14,19 +14,18 @@ type Props = {
 // Ventana de impresion (18/11/2026). El pedido YA esta guardado cuando se abre:
 // si la impresora falla, se avisa y se puede reintentar o reimprimir despues.
 export function PrintModal({ order, autoPrint, onClose }: Props) {
-  const [copies, setCopies] = useState<Copies>(getDefaultCopies);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<PrintResult | null>(null);
   const [error, setError] = useState("");
   const started = useRef(false);
 
-  async function run(chosen: Copies) {
+  async function run() {
     setBusy(true);
     setError("");
     setResult(null);
-    setDefaultCopies(chosen);
+    setDefaultCopies(2);
     try {
-      setResult(await printOrder(order, chosen));
+      setResult(await printOrder(order, 2));
       // 19/11/2026: si imprimio bien, la ventana se cierra sola (no queda para reimprimir).
       onClose();
       return;
@@ -40,7 +39,7 @@ export function PrintModal({ order, autoPrint, onClose }: Props) {
   useEffect(() => {
     if (autoPrint && !started.current) {
       started.current = true;
-      void run(copies);
+      void run();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -49,17 +48,9 @@ export function PrintModal({ order, autoPrint, onClose }: Props) {
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal print-modal" onClick={(event) => event.stopPropagation()}>
         <h2>Pedido #{order.number}</h2>
-        <p className="hint ok">✓ Pedido guardado. ¿Cuántos tickets imprimo?</p>
+        <p className="hint ok">✓ Pedido guardado.</p>
 
-        <div className="seg">
-          {([1, 2] as Copies[]).map((value) => (
-            <button key={value} type="button" className={copies === value ? "on" : ""} onClick={() => setCopies(value)} disabled={busy}>
-              {value === 1 ? "1 ticket (cliente)" : "2 tickets (+ comanda)"}
-            </button>
-          ))}
-        </div>
-
-        {busy && <p className="hint">Imprimiendo…</p>}
+        {busy && <p className="hint">Imprimiendo ticket y comanda…</p>}
 
         {error && (
           <div className="print-error">
@@ -89,7 +80,7 @@ export function PrintModal({ order, autoPrint, onClose }: Props) {
         )}
 
         <div className="modal-actions">
-          <button type="button" className="btn primary" disabled={busy} onClick={() => void run(copies)}>
+          <button type="button" className="btn primary" disabled={busy} onClick={() => void run()}>
             {result || error ? "Imprimir de nuevo" : "Imprimir"}
           </button>
           <button type="button" className="btn" onClick={onClose}>
