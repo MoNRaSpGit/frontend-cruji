@@ -441,3 +441,115 @@ export async function printCourierClosing(closing: CourierClosing): Promise<stri
   }
   return printer;
 }
+
+// ---------------- Cierre de caja (18/12/2026) ----------------
+// Al tocar "Cerrar caja" sale este ticket con todo el resumen: caja inicial, cajas de los delivery,
+// ventas por forma de pago (con cada pedido), combos vendidos, gastos, caja final y desglose por delivery.
+// No lleva la ganancia (esta con candado en la app y el ticket lo puede ver cualquiera).
+export type RegisterClosing = {
+  at: number;
+  openedAt: string;
+  opening: number;
+  deliveryInitials: { name: string; amount: number }[];
+  payments: { label: string; amount: number; orders: { number: number; name: string; total: number }[] }[];
+  expenses: { description: string; amount: number }[];
+  expensesTotal: number;
+  cashSales: number;
+  finalCash: number;
+  totalSold: number;
+  ordersCount: number;
+  products: { name: string; qty: number; amount: number }[];
+  deliveries: { name: string; initial: number; orders: number[]; cash: number }[];
+  counter: { count: number; cash: number };
+};
+
+export function buildCierreCajaEscPos(closing: RegisterClosing): string[] {
+  const out: string[] = [INIT, CENTER];
+  out.push(BOLD_ON + SIZE_DOUBLE + LOCAL_INFO.name + "\n" + SIZE_NORMAL + BOLD_OFF);
+  out.push(BOLD_ON + "CIERRE DE CAJA\n" + BOLD_OFF);
+  out.push(LEFT, dash());
+  out.push(pad("Abrio: " + dateText(closing.openedAt), timeText(closing.openedAt)));
+  const when = new Date(closing.at).toISOString();
+  out.push(pad("Cerro: " + dateText(when), timeText(when)));
+  out.push(dash());
+
+  out.push(BOLD_ON + "CAJA\n" + BOLD_OFF);
+  out.push(pad("Caja inicial del local", moneyText(closing.opening)));
+  for (const item of closing.deliveryInitials) out.push(pad("Caja inicial delivery " + item.name.slice(0, 16), moneyText(item.amount)));
+  out.push(pad("Ventas en efectivo", moneyText(closing.cashSales)));
+  if (closing.expensesTotal > 0) out.push(pad("Gastos", "- " + moneyText(closing.expensesTotal)));
+  out.push(BOLD_ON + SIZE_DOUBLE + pad("CAJA FINAL", moneyText(closing.finalCash), WIDTH / 2) + SIZE_NORMAL + BOLD_OFF);
+  out.push("(efectivo que tiene que haber)\n");
+  out.push(dash());
+
+  out.push(BOLD_ON + "VENTAS (" + closing.ordersCount + (closing.ordersCount === 1 ? " pedido)" : " pedidos)") + "\n" + BOLD_OFF);
+  for (const payment of closing.payments) {
+    if (payment.orders.length === 0) continue;
+    out.push(BOLD_ON + pad(payment.label.toUpperCase() + " (" + payment.orders.length + ")", moneyText(payment.amount)) + BOLD_OFF);
+    for (const order of payment.orders) out.push(pad("  #" + order.number + " " + order.name.slice(0, 26), moneyText(order.total)));
+  }
+  out.push(BOLD_ON + pad("TOTAL VENDIDO", moneyText(closing.totalSold)) + BOLD_OFF);
+  out.push(dash());
+
+  if (closing.products.length > 0) {
+    out.push(BOLD_ON + "PRODUCTOS VENDIDOS\n" + BOLD_OFF);
+    for (const product of closing.products) out.push(pad(product.qty + " x " + product.name.slice(0, 30), moneyText(product.amount)));
+    out.push(dash());
+  }
+
+  if (closing.deliveries.length > 0 || closing.counter.count > 0) {
+    out.push(BOLD_ON + "DESGLOSE\n" + BOLD_OFF);
+    for (const item of closing.deliveries) {
+      out.push(BOLD_ON + "Delivery " + item.name + "\n" + BOLD_OFF);
+      out.push(pad("  Caja inicial", moneyText(item.initial)));
+      out.push(pad("  Pedidos " + (item.orders.length ? item.orders.map((number) => "#" + number).join(" ") : "-").slice(0, 30), moneyText(item.cash)));
+      out.push(pad("  Devolvio", moneyText(item.initial + item.cash)));
+    }
+    out.push(pad("Mostrador: " + closing.counter.count + (closing.counter.count === 1 ? " pedido" : " pedidos"), moneyText(closing.counter.cash)));
+    out.push(dash());
+  }
+
+  if (closing.expenses.length > 0) {
+    out.push(BOLD_ON + "GASTOS\n" + BOLD_OFF);
+    for (const expense of closing.expenses) out.push(pad(expense.description.slice(0, 34), moneyText(expense.amount)));
+    out.push(dash());
+  }
+
+  out.push(CENTER, FOOTER_TEXT + "\n", CUT);
+  return out;
+}
+
+const LAST_CLOSING_KEY = "cruji-last-register-closing";
+
+export function saveLastRegisterClosing(closing: RegisterClosing) {
+  write(LAST_CLOSING_KEY, JSON.stringify(closing));
+}
+
+export function readLastRegisterClosing(): RegisterClosing | null {
+  try {
+    const raw = localStorage.getItem(LAST_CLOSING_KEY);
+    return raw ? (JSON.parse(raw) as RegisterClosing) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function printRegisterClosing(closing: RegisterClosing): Promise<string> {
+  await ensureQzConnected();
+  let printer = getPrinterName();
+  if (!printer) {
+    try {
+      printer = await qz.printers.getDefault();
+    } catch {
+      printer = null;
+    }
+  }
+  if (!printer) throw new Error("No hay impresora elegida. Tocá \"🖨 Impresora\" arriba y elegila.");
+  const config = qz.configs.create(printer, { encoding: "CP437" });
+  try {
+    await qz.print(config, buildCierreCajaEscPos(closing).map(plainText));
+  } catch (error) {
+    throw new Error(`No se pudo imprimir en "${printer}". ${error instanceof Error ? error.message : ""}`.trim());
+  }
+  return printer;
+}

@@ -8,7 +8,9 @@ import { PrintModal } from "../components/PrintModal";
 import { EditOrderModal } from "../components/EditOrderModal";
 import { addRegisterExpense, assignCourier, cancelOrder, closeRegister, deleteRegisterExpense, markDelivered, markSent, setOpeningAmount, setOrderKind, useCruji } from "../cruji.store";
 import { isSameDay, money, timeOf } from "../cruji.format";
-import { localTotal } from "../cruji.menu";
+import { isSpecialLine, localTotal } from "../cruji.menu";
+import { printRegisterClosing, readLastRegisterClosing, saveLastRegisterClosing, type RegisterClosing } from "../cruji.print";
+import { showNotice } from "../../../shared/state/dialog";
 import type { Order, Status } from "../cruji.types";
 
 
@@ -91,6 +93,53 @@ export function PedidosScreen() {
   const pendingCouriers = couriers.filter((courier) => tripOf(courier.id, orders).length > 0 || (duty.isActive(courier.id) && duty.changeOf(courier.id) > 0));
   const counterOrders = today.filter((order) => order.courierId === null);
   const counterCash = counterOrders.filter((order) => order.payment === "efectivo").reduce((sum, order) => sum + localTotal(order), 0);
+
+  // Ticket del cierre de caja (18/12/2026): se arma con lo que hay ANTES de cerrar (despues Pedidos arranca
+  // de cero) y se guarda en este equipo para poder reimprimirlo.
+  function buildRegisterClosing(): RegisterClosing {
+    const chronological = [...today].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.number - b.number);
+    const payments = (["efectivo", "tarjeta", "transferencia", "cuenta"] as const).map((payment) => {
+      const list = chronological.filter((order) => order.payment === payment);
+      return {
+        label: PAYMENT_LABEL[payment],
+        amount: list.reduce((sum, order) => sum + localTotal(order), 0),
+        orders: list.map((order) => ({ number: order.number, name: order.clientName || order.address || "Mostrador", total: localTotal(order) }))
+      };
+    });
+    const productMap = new Map<string, { name: string; qty: number; amount: number }>();
+    for (const order of chronological) {
+      for (const line of order.lines) {
+        if (isSpecialLine(line)) continue;
+        const name = line.baseName ?? line.name;
+        const entry = productMap.get(name) ?? { name, qty: 0, amount: 0 };
+        entry.qty += line.qty;
+        entry.amount += line.price * line.qty;
+        productMap.set(name, entry);
+      }
+    }
+    return {
+      at: Date.now(),
+      openedAt: register?.openedAt ?? new Date().toISOString(),
+      opening,
+      deliveryInitials: closings.map((item) => ({ name: item.courierName, amount: item.change })),
+      payments,
+      expenses: expenses.map((expense) => ({ description: expense.description, amount: expense.amount })),
+      expensesTotal,
+      cashSales,
+      finalCash,
+      totalSold: income,
+      ordersCount: today.length,
+      products: [...productMap.values()].sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name)),
+      deliveries: closings.map((item) => ({ name: item.courierName, initial: item.change, orders: item.orders.map((order) => order.number), cash: item.cash })),
+      counter: { count: counterOrders.length, cash: counterCash }
+    };
+  }
+
+  function printClosing(closing: RegisterClosing) {
+    printRegisterClosing(closing).catch((error) =>
+      void showNotice((error instanceof Error ? error.message : "No se pudo imprimir el cierre.") + " Podés reimprimirlo con \"Reimprimir último cierre\".")
+    );
+  }
 
   return (
     <section>
@@ -180,6 +229,18 @@ export function PedidosScreen() {
         🔒 Cierre de caja
       </button>
       <p className="hint">Si no se cierra a mano, la caja se cierra sola a las 5 de la mañana.</p>
+      {PRINTING_ENABLED && readLastRegisterClosing() && (
+        <button
+          type="button"
+          className="link-danger reprint-closing"
+          onClick={() => {
+            const last = readLastRegisterClosing();
+            if (last) printClosing(last);
+          }}
+        >
+          🖨 Reimprimir último cierre
+        </button>
+      )}
 
       {showClose && (
         <div className="modal-backdrop" onClick={() => setShowClose(false)}>
@@ -230,6 +291,7 @@ export function PedidosScreen() {
                 <b>{money(counterCash)} en efectivo</b>
               </div>
             </div>
+            {PRINTING_ENABLED && <p className="hint">Al cerrar sale el ticket con todo el resumen.</p>}
             <p className="hint">Al cerrar, Pedidos arranca de cero (los pedidos quedan guardados en Mes).</p>
             <div className="modal-actions">
               <button
@@ -238,9 +300,13 @@ export function PedidosScreen() {
                 disabled={closing || pendingCouriers.length > 0}
                 onClick={async () => {
                   setClosing(true);
+                  const summary = buildRegisterClosing();
                   const ok = await closeRegister();
                   setClosing(false);
-                  if (ok) setShowClose(false);
+                  if (!ok) return;
+                  setShowClose(false);
+                  saveLastRegisterClosing(summary);
+                  if (PRINTING_ENABLED) printClosing(summary);
                 }}
               >
                 {closing ? "Cerrando…" : "Cerrar caja"}

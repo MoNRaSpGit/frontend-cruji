@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { DAY_CUTOFF_HOUR, money, timeOf } from "../cruji.format";
+import { DAY_CUTOFF_HOUR, money } from "../cruji.format";
 import { localTotal } from "../cruji.menu";
 import { askConfirm, showNotice } from "../../../shared/state/dialog";
 import { markDelivered, renameCourier, useCruji } from "../cruji.store";
@@ -248,14 +248,9 @@ export function DeliveriesScreen() {
   const { orders, couriers } = useCruji();
   // Se vuelve a leer del storage cada vez que cambia algo en esta pantalla.
   const [, bump] = useState(0);
-  const [openHistoryId, setOpenHistoryId] = useState<string | null>(null);
 
-  const dayStart = startOfBusinessDay();
-  const history = readHistory()
-    .filter((item) => item.at >= dayStart)
-    .sort((a, b) => a.at - b.at);
-  const historyCash = history.reduce((sum, item) => sum + item.cash, 0);
-
+  // 18/12/2026 (pedido explicito): sin "Historial de hoy" en pantalla. Los cierres de cada delivery se
+  // siguen guardando (los usa el cierre de caja y su ticket), pero aca no se muestran.
   return (
     <div className="deliv">
       <h2>Deliveries</h2>
@@ -266,65 +261,6 @@ export function DeliveriesScreen() {
           <CourierCard key={courier.id} courier={courier} orders={orders} onChanged={() => bump((n) => n + 1)} />
         ))}
       </div>
-
-      <h3 className="deliv-history-title">Historial de hoy</h3>
-      {history.length === 0 ? (
-        <p className="hint">Todavía no finalizó ningún delivery hoy. Cada uno que finalices queda anotado acá.</p>
-      ) : (
-        <div className="deliv-history">
-          {history.map((item, index) => {
-            const open = openHistoryId === item.id;
-            return (
-              <div key={item.id} className={open ? "deliv-trip open" : "deliv-trip"}>
-                <button type="button" className="deliv-trip-head" onClick={() => setOpenHistoryId(open ? null : item.id)}>
-                  <b>Cierre {index + 1}</b>
-                  <span className="deliv-trip-who">🛵 {item.courierName}</span>
-                  <span className="deliv-trip-time">finalizó {timeOf(new Date(item.at).toISOString())}</span>
-                  <span className="deliv-trip-count">
-                    {item.orders.length} pedido{item.orders.length === 1 ? "" : "s"}
-                  </span>
-                  <strong className="deliv-trip-money">{money(item.change + item.cash)}</strong>
-                  <span className="deliv-trip-arrow">{open ? "▴" : "▾"}</span>
-                </button>
-                {open && (
-                  <div className="deliv-trip-body">
-                    <ul className="deliv-orders">
-                      {item.orders.map((line) => {
-                        const live = orders.find((order) => order.id === line.id);
-                        return (
-                          <li key={line.id}>
-                            <span className="deliv-name">
-                              <b>#{line.number}</b> {line.name} {live?.status === "rechazado" && <span className="deliv-cancelled">anulado después</span>}
-                            </span>
-                            <span className="deliv-amount">
-                              {money(line.total)}
-                              <small className={line.payment === "efectivo" ? "deliv-tag cash" : "deliv-tag other"}>{PAYMENT_LABEL[line.payment]}</small>
-                            </span>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                    <p className="hint">
-                      Devolvió {money(item.change + item.cash)}: caja inicial {money(item.change)} + {money(item.cash)} en efectivo de sus pedidos.
-                    </p>
-                    {PRINTING_ENABLED && (
-                      <button type="button" className="btn small" onClick={() => printCourierClosing(closingOf(item)).catch((error) => void showNotice(error instanceof Error ? error.message : "No se pudo imprimir el ticket."))}>
-                        🖨 Reimprimir ticket
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-          <div className="deliv-history-total">
-            <span>
-              {history.length} cierre{history.length === 1 ? "" : "s"} hoy · cobrado en efectivo
-            </span>
-            <strong>{money(historyCash)}</strong>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
