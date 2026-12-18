@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { DELIVERY_ENABLED, PRINTING_ENABLED, SIMPLE_MODE } from "../cruji.features";
 import { useCourierDuty } from "../cruji.duty";
-import { deliveryClosingsSince, tripOf } from "./DeliveriesScreen";
+import { tripOf } from "./DeliveriesScreen";
 import { ProfitStat } from "../components/ProfitStat";
 import { LineText } from "../components/LineText";
 import { PrintModal } from "../components/PrintModal";
@@ -83,16 +83,11 @@ export function PedidosScreen() {
   // Cierre de caja (18/12/2026): cuantos pedidos hubo por forma de pago y lo de cada delivery.
   const countOf = (payment: Order["payment"]) => today.filter((order) => order.payment === payment).length;
   const accountSales = today.filter((order) => order.payment === "cuenta").reduce((sum, order) => sum + localTotal(order), 0);
-  // Cierre general (18/12/2026, pedido explicito): primero se finaliza a cada delivery; recien ahi se
-  // cierra la caja. Caja final = caja inicial del local + cajas iniciales de los delivery (las devolvieron
-  // al finalizar) + ventas en efectivo - gastos.
-  const shiftStartMs = register ? new Date(register.openedAt).getTime() : 0;
-  const closings = deliveryClosingsSince(shiftStartMs);
-  const deliveryInitialTotal = closings.reduce((sum, item) => sum + item.change, 0);
-  const finalCash = opening + deliveryInitialTotal + cashSales - expensesTotal;
+  // Cierre GENERAL (18/12/2026, pedido explicito): solo la caja del local. Cada delivery tiene su propio
+  // cierre (Finalizar, en Deliveries) y aca no se repite. Primero se finaliza a los delivery y despues
+  // se cierra la caja. Caja final = caja inicial + ventas en efectivo - gastos.
+  const finalCash = opening + cashSales - expensesTotal;
   const pendingCouriers = couriers.filter((courier) => tripOf(courier.id, orders).length > 0 || (duty.isActive(courier.id) && duty.changeOf(courier.id) > 0));
-  const counterOrders = today.filter((order) => order.courierId === null);
-  const counterCash = counterOrders.filter((order) => order.payment === "efectivo").reduce((sum, order) => sum + localTotal(order), 0);
 
   // Ticket del cierre de caja (18/12/2026): se arma con lo que hay ANTES de cerrar (despues Pedidos arranca
   // de cero) y se guarda en este equipo para poder reimprimirlo.
@@ -121,7 +116,6 @@ export function PedidosScreen() {
       at: Date.now(),
       openedAt: register?.openedAt ?? new Date().toISOString(),
       opening,
-      deliveryInitials: closings.map((item) => ({ name: item.courierName, amount: item.change })),
       payments,
       expenses: expenses.map((expense) => ({ description: expense.description, amount: expense.amount })),
       expensesTotal,
@@ -129,9 +123,7 @@ export function PedidosScreen() {
       finalCash,
       totalSold: income,
       ordersCount: today.length,
-      products: [...productMap.values()].sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name)),
-      deliveries: closings.map((item) => ({ name: item.courierName, initial: item.change, orders: item.orders.map((order) => order.number), cash: item.cash })),
-      counter: { count: counterOrders.length, cash: counterCash }
+      products: [...productMap.values()].sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name))
     };
   }
 
@@ -255,14 +247,7 @@ export function PedidosScreen() {
               </div>
             )}
             <div className="close-summary">
-              <div className="row between"><span>Caja inicial del local</span><b>{money(opening)}</b></div>
-              <div className="row between">
-                <span>
-                  Cajas iniciales de los delivery
-                  {closings.length > 0 && <small className="hint"> ({closings.map((item) => item.courierName + " " + money(item.change)).join(" · ")})</small>}
-                </span>
-                <b>{money(deliveryInitialTotal)}</b>
-              </div>
+              <div className="row between"><span>Caja inicial</span><b>{money(opening)}</b></div>
               <div className="row between"><span>Ventas en efectivo ({countOf("efectivo")} {countOf("efectivo") === 1 ? "pedido" : "pedidos"})</span><b>{money(cashSales)}</b></div>
               <div className="row between"><span>Gastos</span><b className="debt">− {money(expensesTotal)}</b></div>
               <div className="row between total-line"><span>Caja final (efectivo que tiene que haber)</span><b>{money(finalCash)}</b></div>
@@ -271,25 +256,6 @@ export function PedidosScreen() {
               {countOf("cuenta") > 0 && <div className="row between"><span>Cuenta corriente ({countOf("cuenta")} {countOf("cuenta") === 1 ? "pedido" : "pedidos"})</span><b>{money(accountSales)}</b></div>}
               <div className="row between"><span>Total vendido ({today.length} {today.length === 1 ? "pedido" : "pedidos"})</span><b>{money(income)}</b></div>
               <div className="row between"><span>Ganancia</span><b className="ok">{money(profit)}</b></div>
-            </div>
-            <div className="close-summary">
-              <h3>Desglose</h3>
-              {closings.length === 0 && <p className="hint">Ningún delivery finalizado en esta caja.</p>}
-              {closings.map((item) => (
-                <div key={item.id} className="row between">
-                  <span>
-                    🛵 {item.courierName}: caja inicial {money(item.change)} + {item.orders.length} {item.orders.length === 1 ? "pedido" : "pedidos"}
-                    {item.orders.length > 0 && <small className="hint"> ({item.orders.map((order) => "#" + order.number).join(", ")})</small>}
-                  </span>
-                  <b>devolvió {money(item.change + item.cash)}</b>
-                </div>
-              ))}
-              <div className="row between">
-                <span>
-                  🏪 Mostrador: {counterOrders.length} {counterOrders.length === 1 ? "pedido" : "pedidos"}
-                </span>
-                <b>{money(counterCash)} en efectivo</b>
-              </div>
             </div>
             {PRINTING_ENABLED && <p className="hint">Al cerrar sale el ticket con todo el resumen.</p>}
             <p className="hint">Al cerrar, Pedidos arranca de cero (los pedidos quedan guardados en Mes).</p>

@@ -443,14 +443,14 @@ export async function printCourierClosing(closing: CourierClosing): Promise<stri
 }
 
 // ---------------- Cierre de caja (18/12/2026) ----------------
-// Al tocar "Cerrar caja" sale este ticket con todo el resumen: caja inicial, cajas de los delivery,
-// ventas por forma de pago (con cada pedido), combos vendidos, gastos, caja final y desglose por delivery.
+// Al tocar "Cerrar caja" sale este ticket con el cierre GENERAL: caja inicial, ventas por forma de pago
+// (con cada pedido), productos vendidos, gastos y caja final. Los delivery tienen su propio cierre (Finalizar,
+// ver buildCierreDeliveryEscPos); aca no se repiten (pedido explicito 18/12/2026).
 // No lleva la ganancia (esta con candado en la app y el ticket lo puede ver cualquiera).
 export type RegisterClosing = {
   at: number;
   openedAt: string;
   opening: number;
-  deliveryInitials: { name: string; amount: number }[];
   payments: { label: string; amount: number; orders: { number: number; name: string; total: number }[] }[];
   expenses: { description: string; amount: number }[];
   expensesTotal: number;
@@ -459,8 +459,6 @@ export type RegisterClosing = {
   totalSold: number;
   ordersCount: number;
   products: { name: string; qty: number; amount: number }[];
-  deliveries: { name: string; initial: number; orders: number[]; cash: number }[];
-  counter: { count: number; cash: number };
 };
 
 export function buildCierreCajaEscPos(closing: RegisterClosing): string[] {
@@ -474,8 +472,7 @@ export function buildCierreCajaEscPos(closing: RegisterClosing): string[] {
   out.push(dash());
 
   out.push(BOLD_ON + "CAJA\n" + BOLD_OFF);
-  out.push(pad("Caja inicial del local", moneyText(closing.opening)));
-  for (const item of closing.deliveryInitials) out.push(pad("Caja inicial delivery " + item.name.slice(0, 16), moneyText(item.amount)));
+  out.push(pad("Caja inicial", moneyText(closing.opening)));
   out.push(pad("Ventas en efectivo", moneyText(closing.cashSales)));
   if (closing.expensesTotal > 0) out.push(pad("Gastos", "- " + moneyText(closing.expensesTotal)));
   out.push(BOLD_ON + SIZE_DOUBLE + pad("CAJA FINAL", moneyText(closing.finalCash), WIDTH / 2) + SIZE_NORMAL + BOLD_OFF);
@@ -494,18 +491,6 @@ export function buildCierreCajaEscPos(closing: RegisterClosing): string[] {
   if (closing.products.length > 0) {
     out.push(BOLD_ON + "PRODUCTOS VENDIDOS\n" + BOLD_OFF);
     for (const product of closing.products) out.push(pad(product.qty + " x " + product.name.slice(0, 30), moneyText(product.amount)));
-    out.push(dash());
-  }
-
-  if (closing.deliveries.length > 0 || closing.counter.count > 0) {
-    out.push(BOLD_ON + "DESGLOSE\n" + BOLD_OFF);
-    for (const item of closing.deliveries) {
-      out.push(BOLD_ON + "Delivery " + item.name + "\n" + BOLD_OFF);
-      out.push(pad("  Caja inicial", moneyText(item.initial)));
-      out.push(pad("  Pedidos " + (item.orders.length ? item.orders.map((number) => "#" + number).join(" ") : "-").slice(0, 30), moneyText(item.cash)));
-      out.push(pad("  Devolvio", moneyText(item.initial + item.cash)));
-    }
-    out.push(pad("Mostrador: " + closing.counter.count + (closing.counter.count === 1 ? " pedido" : " pedidos"), moneyText(closing.counter.cash)));
     out.push(dash());
   }
 
