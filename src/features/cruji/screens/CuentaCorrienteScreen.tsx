@@ -3,6 +3,7 @@ import { PRINTING_ENABLED } from "../cruji.features";
 import { addClient, fetchClientOrders, registerPayment, useCruji, useServerData } from "../cruji.store";
 import { dateOf, money, timeOf } from "../cruji.format";
 import { printAccountStatement } from "../cruji.print";
+import { pendingMoves } from "../cruji.account";
 
 // Dia y hora en lenguaje de mostrador: "Lunes 08/12 · 17:05".
 function whenOf(iso: string) {
@@ -19,7 +20,10 @@ export function CuentaCorrienteScreen() {
   const [newName, setNewName] = useState("");
   const [newPhone, setNewPhone] = useState("");
   const [newAddress, setNewAddress] = useState("");
+  // Pagar (18/12/2026): primero se toca "Pagar" y recien ahi se pone el monto.
+  const [paying, setPaying] = useState(false);
   const [amount, setAmount] = useState("");
+  const [payError, setPayError] = useState("");
 
   const totalDebt = clients.reduce((sum, client) => sum + client.balance, 0);
   const filtered = clients.filter((client) => client.name.toLowerCase().includes(search.trim().toLowerCase()));
@@ -27,15 +31,8 @@ export function CuentaCorrienteScreen() {
   // 18/12/2026: los pedidos del cliente se piden al servidor al elegirlo (todos, no solo los de hoy).
   const { data: clientOrders } = useServerData(selected ? "cliente-" + selected.id : null, () => fetchClientOrders(selected!.id));
   const orders = clientOrders ?? [];
-  // Una sola lista: pedidos (suman) y pagos (restan), lo mas nuevo arriba.
-  const movements = selected
-    ? [
-        ...orders
-          .filter((order) => order.clientId === selected.id && order.status !== "rechazado")
-          .map((order) => ({ kind: "pedido" as const, date: order.createdAt, order })),
-        ...selected.payments.map((payment) => ({ kind: "pago" as const, date: payment.date, amount: payment.amount }))
-      ].sort((a, b) => b.date.localeCompare(a.date))
-    : [];
+  // Solo lo pendiente (desde que quedo al dia por ultima vez), lo mas nuevo arriba (ver cruji.account.ts).
+  const movements = selected && clientOrders ? pendingMoves(selected.id, orders, selected.payments).reverse() : [];
 
   function submitClient() {
     const name = newName.trim();
@@ -63,10 +60,20 @@ export function CuentaCorrienteScreen() {
     }
   }
 
+  function openPay() {
+    if (!selected) return;
+    setAmount(String(Math.round(selected.balance)));
+    setPayError("");
+    setPaying(true);
+  }
+
   function pay() {
     const value = Number(amount);
-    if (!selected || !value || value <= 0) return;
+    if (!selected) return;
+    if (!value || value <= 0) return setPayError("Poné cuánto pagó.");
+    if (value > selected.balance + 0.005) return setPayError("No puede pagar más de lo que debe (" + money(selected.balance) + ").");
     registerPayment(selected.id, value);
+    setPaying(false);
     setAmount("");
   }
 
@@ -124,7 +131,8 @@ export function CuentaCorrienteScreen() {
               </div>
 
               <div className="cc-moves">
-                {movements.length === 0 && <p className="hint">Sin movimientos todavía.</p>}
+                {!clientOrders && <p className="hint">Cargando…</p>}
+                {clientOrders && movements.length === 0 && <p className="hint">{selected.balance > 0 ? "Sin movimientos." : "Está al día. No debe nada."}</p>}
                 {movements.map((move) =>
                   move.kind === "pedido" ? (
                     <div key={move.order.id} className="cc-row cc-order">
@@ -132,7 +140,7 @@ export function CuentaCorrienteScreen() {
                         <span>
                           {whenOf(move.date)}
                         </span>
-                        <b className="debt">{money(move.order.total)}</b>
+                        <b className="debt">{money(move.amount)}</b>
                       </div>
                       <p className="cc-lines">{move.order.lines.map((line) => line.qty + " × " + line.name).join(" · ")}</p>
                     </div>
@@ -149,12 +157,41 @@ export function CuentaCorrienteScreen() {
                 )}
               </div>
 
-              <div className="row">
-                <input placeholder="Monto que pagó" inputMode="numeric" value={amount} onChange={(event) => setAmount(event.target.value)} />
-                <button type="button" className="btn primary" onClick={pay}>
-                  Pagó
+              {selected.balance > 0 && (
+                <button type="button" className="btn primary wide" onClick={openPay}>
+                  💵 Pagar
                 </button>
-              </div>
+              )}
+              {paying && (
+                <div className="modal-backdrop" onClick={() => setPaying(false)}>
+                  <div className="modal" onClick={(event) => event.stopPropagation()}>
+                    <h2>Pago de {selected.name}</h2>
+                    <p className="hint">Debe {money(selected.balance)}. ¿Cuánto paga?</p>
+                    <input
+                      autoFocus
+                      inputMode="numeric"
+                      value={amount}
+                      onFocus={(event) => event.target.select()}
+                      onChange={(event) => {
+                        setAmount(event.target.value.replace(/[^\d]/g, ""));
+                        setPayError("");
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") pay();
+                      }}
+                    />
+                    {payError && <p className="error">{payError}</p>}
+                    <div className="modal-actions">
+                      <button type="button" className="btn primary" onClick={pay}>
+                        Confirmar pago
+                      </button>
+                      <button type="button" className="btn" onClick={() => setPaying(false)}>
+                        Cancelar
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
               {/* 19/11/2026: imprime el estado de cuenta (lo que debe y sus movimientos). */}
               {PRINTING_ENABLED && (
                 <button type="button" className="btn" disabled={printing || !clientOrders} onClick={() => void reprint()}>

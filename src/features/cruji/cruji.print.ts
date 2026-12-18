@@ -1,5 +1,6 @@
 import qz from "qz-tray";
 import { API_BASE_URL } from "../../shared/config/api";
+import { pendingMoves } from "./cruji.account";
 import type { AccountClient, Order, OrderLine } from "./cruji.types";
 import { renderClienteTicketPng } from "./cruji.ticketImage";
 import { getCrujiState } from "./cruji.store";
@@ -353,12 +354,12 @@ export function buildEstadoCuentaEscPos(client: AccountClient, orders: Order[]):
   out.push(BOLD_ON + "Cliente: " + client.name + "\n" + BOLD_OFF);
   if (client.phone) out.push("Tel: " + client.phone + "\n");
   out.push(dash());
-  const moves = [
-    ...orders
-      .filter((order) => order.clientId === client.id && order.payment === "cuenta" && order.status !== "rechazado")
-      .map((order) => ({ date: order.createdAt, label: "Pedido #" + order.number, amount: moneyText(order.total) })),
-    ...client.payments.map((payment) => ({ date: payment.date, label: "Pago", amount: "- " + moneyText(payment.amount) }))
-  ].sort((a, b) => a.date.localeCompare(b.date));
+  // Solo lo pendiente desde que quedo al dia por ultima vez (ver cruji.account.ts).
+  const moves = pendingMoves(client.id, orders, client.payments).map((move) =>
+    move.kind === "pedido"
+      ? { date: move.date, label: "Pedido #" + move.order.number, amount: moneyText(move.amount) }
+      : { date: move.date, label: "Pago", amount: "- " + moneyText(move.amount) }
+  );
   if (moves.length === 0) out.push("Sin movimientos.\n");
   for (const move of moves) out.push(pad(dateText(move.date) + "  " + move.label, move.amount));
   out.push(dash());

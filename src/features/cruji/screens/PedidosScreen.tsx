@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { DELIVERY_ENABLED, PRINTING_ENABLED, SIMPLE_MODE } from "../cruji.features";
 import { useCourierDuty } from "../cruji.duty";
-import { tripOf } from "./DeliveriesScreen";
+import { deliveryClosingsSince, tripOf } from "./DeliveriesScreen";
 import { ProfitStat } from "../components/ProfitStat";
 import { LineText } from "../components/LineText";
 import { PrintModal } from "../components/PrintModal";
@@ -78,24 +78,19 @@ export function PedidosScreen() {
   const cashSales = today.filter((order) => order.payment === "efectivo").reduce((sum, order) => sum + localTotal(order), 0);
   const cardSales = today.filter((order) => order.payment === "tarjeta").reduce((sum, order) => sum + localTotal(order), 0);
   const transferSales = today.filter((order) => order.payment === "transferencia").reduce((sum, order) => sum + localTotal(order), 0);
-  const cashExpected = opening + cashSales - expensesTotal;
   // Cierre de caja (18/12/2026): cuantos pedidos hubo por forma de pago y lo de cada delivery.
   const countOf = (payment: Order["payment"]) => today.filter((order) => order.payment === payment).length;
   const accountSales = today.filter((order) => order.payment === "cuenta").reduce((sum, order) => sum + localTotal(order), 0);
-  const courierRows = couriers
-    .map((courier) => {
-      const mine = today.filter((order) => order.courierId === courier.id);
-      const rest = tripOf(courier.id, orders);
-      return {
-        id: courier.id,
-        name: courier.name,
-        count: mine.length,
-        cash: mine.filter((order) => order.payment === "efectivo").reduce((sum, order) => sum + localTotal(order), 0),
-        change: duty.changeOf(courier.id),
-        pending: rest.length
-      };
-    })
-    .filter((row) => row.count > 0 || row.change > 0);
+  // Cierre general (18/12/2026, pedido explicito): primero se finaliza a cada delivery; recien ahi se
+  // cierra la caja. Caja final = caja inicial del local + cajas iniciales de los delivery (las devolvieron
+  // al finalizar) + ventas en efectivo - gastos.
+  const shiftStartMs = register ? new Date(register.openedAt).getTime() : 0;
+  const closings = deliveryClosingsSince(shiftStartMs);
+  const deliveryInitialTotal = closings.reduce((sum, item) => sum + item.change, 0);
+  const finalCash = opening + deliveryInitialTotal + cashSales - expensesTotal;
+  const pendingCouriers = couriers.filter((courier) => tripOf(courier.id, orders).length > 0 || (duty.isActive(courier.id) && duty.changeOf(courier.id) > 0));
+  const counterOrders = today.filter((order) => order.courierId === null);
+  const counterCash = counterOrders.filter((order) => order.payment === "efectivo").reduce((sum, order) => sum + localTotal(order), 0);
 
   return (
     <section>
@@ -190,39 +185,57 @@ export function PedidosScreen() {
         <div className="modal-backdrop" onClick={() => setShowClose(false)}>
           <div className="modal" onClick={(event) => event.stopPropagation()}>
             <h2>Cierre de caja</h2>
+            {pendingCouriers.length > 0 && (
+              <div className="print-error">
+                <b>Primero finalizá a los delivery.</b>
+                <span>
+                  Falta finalizar a {pendingCouriers.map((courier) => courier.name).join(", ")}. Andá a Deliveries y tocá Finalizar en cada uno; después cerrás la caja.
+                </span>
+              </div>
+            )}
             <div className="close-summary">
-              <div className="row between"><span>Caja inicial</span><b>{money(opening)}</b></div>
-              <div className="row between"><span>Efectivo ({countOf("efectivo")} {countOf("efectivo") === 1 ? "pedido" : "pedidos"})</span><b>{money(cashSales)}</b></div>
+              <div className="row between"><span>Caja inicial del local</span><b>{money(opening)}</b></div>
+              <div className="row between">
+                <span>
+                  Cajas iniciales de los delivery
+                  {closings.length > 0 && <small className="hint"> ({closings.map((item) => item.courierName + " " + money(item.change)).join(" · ")})</small>}
+                </span>
+                <b>{money(deliveryInitialTotal)}</b>
+              </div>
+              <div className="row between"><span>Ventas en efectivo ({countOf("efectivo")} {countOf("efectivo") === 1 ? "pedido" : "pedidos"})</span><b>{money(cashSales)}</b></div>
+              <div className="row between"><span>Gastos</span><b className="debt">− {money(expensesTotal)}</b></div>
+              <div className="row between total-line"><span>Caja final (efectivo que tiene que haber)</span><b>{money(finalCash)}</b></div>
               <div className="row between"><span>POS ({countOf("tarjeta")} {countOf("tarjeta") === 1 ? "pedido" : "pedidos"})</span><b>{money(cardSales)}</b></div>
               <div className="row between"><span>Transferencia ({countOf("transferencia")} {countOf("transferencia") === 1 ? "pedido" : "pedidos"})</span><b>{money(transferSales)}</b></div>
               {countOf("cuenta") > 0 && <div className="row between"><span>Cuenta corriente ({countOf("cuenta")} {countOf("cuenta") === 1 ? "pedido" : "pedidos"})</span><b>{money(accountSales)}</b></div>}
-              <div className="row between"><span>Gastos</span><b className="debt">− {money(expensesTotal)}</b></div>
-              <div className="row between total-line"><span>Efectivo que tiene que haber</span><b>{money(cashExpected)}</b></div>
               <div className="row between"><span>Total vendido ({today.length} {today.length === 1 ? "pedido" : "pedidos"})</span><b>{money(income)}</b></div>
               <div className="row between"><span>Ganancia</span><b className="ok">{money(profit)}</b></div>
             </div>
-            {courierRows.length > 0 && (
-              <div className="close-summary">
-                <h3>Deliveries</h3>
-                {courierRows.map((row) => (
-                  <div key={row.id} className="row between">
-                    <span>
-                      🛵 {row.name}: {row.count} pedido{row.count === 1 ? "" : "s"}
-                      {row.pending > 0 ? " · " + row.pending + " sin rendir" : ""}
-                      <small className="hint"> · caja inicial {money(row.change)}</small>
-                    </span>
-                    <b>{money(row.change + row.cash)}</b>
-                  </div>
-                ))}
-                <p className="hint">Lo que tiene que devolver cada uno: caja inicial + efectivo de sus pedidos.</p>
+            <div className="close-summary">
+              <h3>Desglose</h3>
+              {closings.length === 0 && <p className="hint">Ningún delivery finalizado en esta caja.</p>}
+              {closings.map((item) => (
+                <div key={item.id} className="row between">
+                  <span>
+                    🛵 {item.courierName}: caja inicial {money(item.change)} + {item.orders.length} {item.orders.length === 1 ? "pedido" : "pedidos"}
+                    {item.orders.length > 0 && <small className="hint"> ({item.orders.map((order) => "#" + order.number).join(", ")})</small>}
+                  </span>
+                  <b>devolvió {money(item.change + item.cash)}</b>
+                </div>
+              ))}
+              <div className="row between">
+                <span>
+                  🏪 Mostrador: {counterOrders.length} {counterOrders.length === 1 ? "pedido" : "pedidos"}
+                </span>
+                <b>{money(counterCash)} en efectivo</b>
               </div>
-            )}
+            </div>
             <p className="hint">Al cerrar, Pedidos arranca de cero (los pedidos quedan guardados en Mes).</p>
             <div className="modal-actions">
               <button
                 type="button"
                 className="btn primary"
-                disabled={closing}
+                disabled={closing || pendingCouriers.length > 0}
                 onClick={async () => {
                   setClosing(true);
                   const ok = await closeRegister();

@@ -45,6 +45,13 @@ function readSettled(courierId: number): string[] {
   }
 }
 
+// Cierres de delivery (Finalizar) desde un momento dado: los usa el cierre de caja (Pedidos).
+export function deliveryClosingsSince(fromMs: number): TripRecord[] {
+  return readHistory()
+    .filter((item) => item.at >= fromMs)
+    .sort((a, b) => a.at - b.at);
+}
+
 function readHistory(): TripRecord[] {
   try {
     const parsed = JSON.parse(window.localStorage.getItem(HISTORY_KEY) || "[]");
