@@ -18,3 +18,7 @@ export const SIMPLE_MODE = true;
 // repartidor al mandar un pedido (Pedidos) y cierre de caja con el detalle por repartidor.
 // Para volver al modo simple puro, poner false.
 export const DELIVERY_ENABLED = true;
+
+// Costo adicional (18/12/2026, pedido explicito): OCULTO. El boton "+ Costo adicional" del pedido no se
+// muestra. No se borro nada: para volver a mostrarlo, poner true.
+export const EXTRA_COST_ENABLED = false;

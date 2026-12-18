@@ -1,3 +1,4 @@
+import { EXTRA_COST_ENABLED } from "../cruji.features";
 import { useState } from "react";
 import { LineText } from "./LineText";
 import { EXTRA_SAUCE_PRICE, extraSaucesCost, pizzaExtrasFor, saucesFor } from "../cruji.menu";
@@ -276,7 +277,7 @@ export function ProductPicker({ lines, onChange, searchOnly = false }: Props) {
         ))}
         {/* Costo adicional (19/11/2026): un monto suelto con descripcion (ej:
             "3 salsas" + $200). Va como un renglon mas del pedido, sin costo. */}
-        {extraOpen ? (
+        {!EXTRA_COST_ENABLED ? null : extraOpen ? (
           <div className="extra-cost">
             <input placeholder="Descripción (ej: 3 salsas)" autoComplete="off" value={extraDesc} onChange={(event) => setExtraDesc(event.target.value)} />
             <input
