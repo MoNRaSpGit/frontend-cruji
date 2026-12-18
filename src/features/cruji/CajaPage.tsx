@@ -49,7 +49,7 @@ export function CajaPage({ onLogout }: { onLogout?: () => void }) {
 
   // Plan 1: solo Nuevo pedido, Pedidos y Productos. Plan 2: todo.
   // Modo simple: solo Nuevo pedido y Pedidos (cruji.features.ts).
-  const tabs = SIMPLE_MODE ? TABS.filter((item) => item.id === "nuevo" || item.id === "pedidos" || (DELIVERY_ENABLED && (item.id === "deliveries" || item.id === "mes"))) : plan === 1 ? TABS.filter((item) => PLAN1_TABS.includes(item.id)) : TABS;
+  const tabs = SIMPLE_MODE ? TABS.filter((item) => item.id === "nuevo" || item.id === "pedidos" || (DELIVERY_ENABLED && (item.id === "deliveries" || item.id === "mes")) || (ACCOUNTS_ENABLED && item.id === "cuenta")) : plan === 1 ? TABS.filter((item) => PLAN1_TABS.includes(item.id)) : TABS;
 
   function pickPlan(next: CrujiPlan) {
     setPlan(next);

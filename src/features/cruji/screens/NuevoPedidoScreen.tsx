@@ -124,7 +124,7 @@ export function NuevoPedidoScreen({ onCreated }: { onCreated: () => void }) {
         <div className="seg">
           {((ACCOUNTS_ENABLED ? ["efectivo", "tarjeta", "transferencia", "cuenta"] : ["efectivo", "tarjeta", "transferencia"]) as Payment[]).map((value) => (
             <button key={value} type="button" className={payment === value ? "on" : ""} onClick={() => setPayment(value)}>
-              {value === "efectivo" ? "Efectivo" : value === "tarjeta" ? "POS" : value === "transferencia" ? "Transferencia" : "Crédito"}
+              {value === "efectivo" ? "Efectivo" : value === "tarjeta" ? "POS" : value === "transferencia" ? "Transferencia" : "Cuenta corriente"}
             </button>
           ))}
         </div>
