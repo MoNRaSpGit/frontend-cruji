@@ -108,7 +108,8 @@ export function ProductPicker({ lines, onChange, searchOnly = false }: Props) {
   // Productos con ingredientes (o pizzas, que tienen extras) abren la ventanita;
   // el resto se agrega directo.
   function tapProduct(product: Product) {
-    if (product.category === "Pizzas" || (product.ingredients?.length ?? 0) > 0) {
+    // Los combos abren la ventanita aunque no tengan ingredientes: ahi se eligen las salsas (17/12/2026).
+    if (product.category === "Pizzas" || (product.ingredients?.length ?? 0) > 0 || saucesFor(product).length > 0) {
       setChosen([]);
       setExtraSearch("");
       setRemoved([]);
