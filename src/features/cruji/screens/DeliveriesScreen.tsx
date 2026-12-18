@@ -4,17 +4,21 @@ import { localTotal } from "../cruji.menu";
 import { askConfirm, showNotice } from "../../../shared/state/dialog";
 import { markDelivered, renameCourier, useCruji } from "../cruji.store";
 import { setCourierActive, setCourierChange, useCourierDuty } from "../cruji.duty";
+import { PRINTING_ENABLED } from "../cruji.features";
+import { printCourierClosing, type CourierClosing } from "../cruji.print";
 import type { Courier, Order } from "../cruji.types";
 
 // Pestaña "Deliveries" (18/12/2026, pedido explicito). Hay 3 repartidores con nombre editable.
+// Asi trabaja Cruji (distinto de EME): al EMPEZAR se le da al delivery una plata (caja inicial),
+// reparte todo el dia y al FINALIZAR se cuenta: devuelve caja inicial + efectivo de sus pedidos.
 // - "Activo hoy": se activa a los que vinieron a trabajar; solo esos se ofrecen al mandar un pedido
 //   (Pedidos > Delivery > Mandar con). Al otro dia hay que volver a activarlos.
-// - "Cambio": la plata que se le da al repartidor para dar vuelto.
-// - Sus pedidos: los que le mandaron y todavia no rindio (en camino o entregados hoy).
-// - "Tiene que traer" = cambio + efectivo cobrado de sus pedidos. El envio es plata del repartidor
-//   (localTotal lo descuenta); los pedidos con POS/transferencia/cuenta no traen plata.
-// - "Volvió ✓": cierra la salida (marca entregado lo que siga en camino), la anota en el historial
-//   de hoy y deja al repartidor en cero (el cambio vuelve a $0).
+// - "Caja inicial": la plata que se le dio al empezar.
+// - Sus pedidos: los que le mandaron y todavia no finalizo (en camino o entregados hoy).
+// - "Tiene que devolver" = caja inicial + efectivo cobrado de sus pedidos. El envio es plata del
+//   repartidor (localTotal lo descuenta); los pedidos con POS/transferencia/cuenta no traen plata.
+// - "Finalizar": marca entregado lo que siga en camino, imprime el ticket de cierre, lo anota en el
+//   historial de hoy y desactiva al delivery (caja inicial vuelve a $0).
 // El historial y los pedidos ya rendidos se guardan en este equipo (localStorage).
 const SETTLED_KEY = "cruji-delivery-settled-"; // ids de pedido ya rendidos por ese repartidor (el numero se repite entre cajas)
 const HISTORY_KEY = "cruji-delivery-history";
@@ -27,7 +31,7 @@ type TripRecord = {
   courierId: number;
   courierName: string;
   at: number; // cuando toco "Volvió"
-  change: number;
+  change: number; // caja inicial del delivery
   cash: number; // efectivo cobrado de sus pedidos
   orders: { id: string; number: number; name: string; total: number; payment: Order["payment"] }[];
 };
@@ -80,6 +84,16 @@ export function tripOf(courierId: number, orders: Order[]): Order[] {
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.number - b.number);
 }
 
+export function closingOf(record: TripRecord): CourierClosing {
+  return {
+    courierName: record.courierName,
+    at: record.at,
+    initialCash: record.change,
+    cash: record.cash,
+    orders: record.orders.map((order) => ({ number: order.number, name: order.name, total: order.total, payment: order.payment }))
+  };
+}
+
 function CourierCard({ courier, orders, onChanged }: { courier: Courier; orders: Order[]; onChanged: () => void }) {
   const duty = useCourierDuty();
   const active = duty.isActive(courier.id);
@@ -118,7 +132,8 @@ function CourierCard({ courier, orders, onChanged }: { courier: Courier; orders:
 
   async function finishTrip() {
     const road = trip.filter((order) => order.status === "en_camino");
-    if (road.length > 0 && !(await askConfirm(courier.name + " volvió? Se marcan como entregados " + road.length + " pedido" + (road.length === 1 ? "" : "s") + " y se cierra la salida.", { confirmLabel: "Sí, volvió", cancelLabel: "Todavía no" }))) return;
+    const question = "Finalizar a " + courier.name + "? Tiene que devolver " + money(change + cash) + (road.length > 0 ? (road.length === 1 ? " y se marca como entregado 1 pedido" : " y se marcan como entregados " + road.length + " pedidos") : "") + ".";
+    if (!(await askConfirm(question, { confirmLabel: "Sí, finalizar", cancelLabel: "Todavía no" }))) return;
     const record: TripRecord = {
       id: String(Date.now()) + "-" + courier.id,
       courierId: courier.id,
@@ -132,7 +147,12 @@ function CourierCard({ courier, orders, onChanged }: { courier: Courier; orders:
     road.forEach((order) => markDelivered(order.id));
     writeValue(SETTLED_KEY + courier.id, JSON.stringify([...readSettled(courier.id), ...trip.map((order) => order.id)].slice(-300)));
     setCourierChange(courier.id, 0);
+    setCourierActive(courier.id, false);
     onChanged();
+    // El ticket de cierre sale al finalizar; si la impresora falla, igual queda finalizado y se puede reimprimir del historial.
+    if (PRINTING_ENABLED) {
+      printCourierClosing(closingOf(record)).catch((error) => void showNotice(error instanceof Error ? error.message : "No se pudo imprimir el ticket."));
+    }
   }
 
   return (
@@ -168,7 +188,7 @@ function CourierCard({ courier, orders, onChanged }: { courier: Courier; orders:
           <span className={onTheRoad ? "deliv-pill road" : "deliv-pill home"}>{onTheRoad ? "En la calle" : "En el local"}</span>
 
           <label className="deliv-change">
-            <span>Cambio que se le dio</span>
+            <span>Caja inicial del delivery</span>
             <input
               inputMode="numeric"
               placeholder="$ 0"
@@ -182,7 +202,7 @@ function CourierCard({ courier, orders, onChanged }: { courier: Courier; orders:
           </label>
 
           {trip.length === 0 ? (
-            <p className="hint">Sin pedidos todavía. Mandale uno desde Pedidos (Delivery → Mandar con {courier.name}).</p>
+            <p className="hint">Sin pedidos todavía. Mandale uno desde Pedidos (Delivery → Mandar con {courier.name}). Poné arriba la plata con la que sale.</p>
           ) : (
             <ul className="deliv-orders">
               {trip.map((order) => (
@@ -201,15 +221,15 @@ function CourierCard({ courier, orders, onChanged }: { courier: Courier; orders:
 
           <div className="deliv-calc">
             <span>
-              Cambio <b>{money(change)}</b> + efectivo de {trip.length} pedido{trip.length === 1 ? "" : "s"} <b>{money(cash)}</b>
+              Caja inicial <b>{money(change)}</b> + efectivo de {trip.length} pedido{trip.length === 1 ? "" : "s"} <b>{money(cash)}</b>
             </span>
             <span className="deliv-bring">
-              Tiene que traer <strong>{money(change + cash)}</strong>
+              Tiene que devolver <strong>{money(change + cash)}</strong>
             </span>
           </div>
 
           <button type="button" className="btn primary" disabled={trip.length === 0 && change === 0} onClick={() => void finishTrip()}>
-            Volvió ✓
+            Finalizar
           </button>
         </>
       )}
@@ -232,7 +252,7 @@ export function DeliveriesScreen() {
   return (
     <div className="deliv">
       <h2>Deliveries</h2>
-      <p className="hint">Activá a los que trabajan hoy: solo esos aparecen al mandar un pedido. Tocá ✎ para cambiar un nombre.</p>
+      <p className="hint">Activá a los que trabajan hoy y poné la caja inicial con la que salen. Al terminar, tocá Finalizar: te dice cuánto tiene que devolver. Tocá ✎ para cambiar un nombre.</p>
       {couriers.length === 0 && <p className="empty">No hay repartidores cargados.</p>}
       <div className="deliv-grid">
         {couriers.map((courier) => (
@@ -242,7 +262,7 @@ export function DeliveriesScreen() {
 
       <h3 className="deliv-history-title">Historial de hoy</h3>
       {history.length === 0 ? (
-        <p className="hint">Todavía no volvió ningún delivery hoy. Cada salida que cierres con "Volvió ✓" queda anotada acá.</p>
+        <p className="hint">Todavía no finalizó ningún delivery hoy. Cada uno que finalices queda anotado acá.</p>
       ) : (
         <div className="deliv-history">
           {history.map((item, index) => {
@@ -250,9 +270,9 @@ export function DeliveriesScreen() {
             return (
               <div key={item.id} className={open ? "deliv-trip open" : "deliv-trip"}>
                 <button type="button" className="deliv-trip-head" onClick={() => setOpenHistoryId(open ? null : item.id)}>
-                  <b>Salida {index + 1}</b>
+                  <b>Cierre {index + 1}</b>
                   <span className="deliv-trip-who">🛵 {item.courierName}</span>
-                  <span className="deliv-trip-time">volvió {timeOf(new Date(item.at).toISOString())}</span>
+                  <span className="deliv-trip-time">finalizó {timeOf(new Date(item.at).toISOString())}</span>
                   <span className="deliv-trip-count">
                     {item.orders.length} pedido{item.orders.length === 1 ? "" : "s"}
                   </span>
@@ -278,8 +298,13 @@ export function DeliveriesScreen() {
                       })}
                     </ul>
                     <p className="hint">
-                      Trajo {money(item.change + item.cash)}: {money(item.change)} de cambio + {money(item.cash)} en efectivo.
+                      Devolvió {money(item.change + item.cash)}: caja inicial {money(item.change)} + {money(item.cash)} en efectivo de sus pedidos.
                     </p>
+                    {PRINTING_ENABLED && (
+                      <button type="button" className="btn small" onClick={() => printCourierClosing(closingOf(item)).catch((error) => void showNotice(error instanceof Error ? error.message : "No se pudo imprimir el ticket."))}>
+                        🖨 Reimprimir ticket
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -287,7 +312,7 @@ export function DeliveriesScreen() {
           })}
           <div className="deliv-history-total">
             <span>
-              {history.length} salida{history.length === 1 ? "" : "s"} hoy · cobrado en efectivo
+              {history.length} cierre{history.length === 1 ? "" : "s"} hoy · cobrado en efectivo
             </span>
             <strong>{money(historyCash)}</strong>
           </div>

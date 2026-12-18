@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { businessDate } from "./cruji.format";
 
-// Repartidores "activos hoy" y el cambio que se le dio a cada uno (18/12/2026, pedido explicito):
+// Repartidores "activos hoy" y la caja inicial que se le dio a cada uno (18/12/2026, pedido explicito):
 // en la pestaña Deliveries se activa a los que vinieron a trabajar; solo esos se ofrecen al mandar
 // un pedido. Se guarda en este equipo (localStorage) y se reinicia solo con el dia comercial
 // (corte 5 am): al otro dia hay que volver a activar a los que trabajan.

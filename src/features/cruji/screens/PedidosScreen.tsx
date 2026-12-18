@@ -209,12 +209,12 @@ export function PedidosScreen() {
                     <span>
                       🛵 {row.name}: {row.count} pedido{row.count === 1 ? "" : "s"}
                       {row.pending > 0 ? " · " + row.pending + " sin rendir" : ""}
-                      <small className="hint"> · cambio {money(row.change)}</small>
+                      <small className="hint"> · caja inicial {money(row.change)}</small>
                     </span>
                     <b>{money(row.change + row.cash)}</b>
                   </div>
                 ))}
-                <p className="hint">Lo que tiene que traer cada uno: cambio + efectivo de sus pedidos.</p>
+                <p className="hint">Lo que tiene que devolver cada uno: caja inicial + efectivo de sus pedidos.</p>
               </div>
             )}
             <p className="hint">Al cerrar, Pedidos arranca de cero (los pedidos quedan guardados en Mes).</p>

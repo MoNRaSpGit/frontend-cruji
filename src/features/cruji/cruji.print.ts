@@ -388,3 +388,57 @@ export async function printAccountStatement(client: AccountClient, orders: Order
   }
   return printer;
 }
+
+// ---------------- Cierre de delivery (18/12/2026) ----------------
+// En Cruji el delivery arranca el dia con una plata (caja inicial), reparte todo el dia y al
+// FINALIZAR devuelve: caja inicial + efectivo cobrado de sus pedidos. Este ticket lo deja anotado.
+export type CourierClosing = {
+  courierName: string;
+  at: number; // cuando se finalizo
+  initialCash: number; // caja inicial del delivery
+  cash: number; // efectivo cobrado de sus pedidos
+  orders: { number: number; name: string; total: number; payment: Order["payment"] }[];
+};
+
+export function buildCierreDeliveryEscPos(closing: CourierClosing): string[] {
+  const out: string[] = [INIT, CENTER];
+  out.push(BOLD_ON + SIZE_DOUBLE + LOCAL_INFO.name + "\n" + SIZE_NORMAL + BOLD_OFF);
+  out.push(BOLD_ON + "CIERRE DE DELIVERY\n" + BOLD_OFF);
+  out.push(LEFT, dash());
+  const when = new Date(closing.at).toISOString();
+  out.push(pad("Fecha: " + dateText(when), "Hora: " + timeText(when)));
+  out.push(BOLD_ON + "Delivery: " + closing.courierName + "\n" + BOLD_OFF);
+  out.push(dash());
+  out.push(pad("Caja inicial del delivery", moneyText(closing.initialCash)));
+  out.push(BOLD_ON + "Entrego " + closing.orders.length + (closing.orders.length === 1 ? " pedido" : " pedidos") + ":\n" + BOLD_OFF);
+  for (const order of closing.orders) {
+    const paidCash = order.payment === "efectivo";
+    out.push(pad("#" + order.number + " " + order.name.slice(0, 20) + (paidCash ? "" : " (" + PAYMENT_LABEL[order.payment] + ")"), paidCash ? moneyText(order.total) : "-"));
+  }
+  out.push(pad("Efectivo cobrado", moneyText(closing.cash)));
+  out.push(dash());
+  out.push(BOLD_ON + SIZE_DOUBLE + pad("DEVOLVER", moneyText(closing.initialCash + closing.cash), WIDTH / 2) + SIZE_NORMAL + BOLD_OFF);
+  out.push("(caja inicial + efectivo de los pedidos)\n");
+  out.push(dash(), CENTER, FOOTER_TEXT + "\n", CUT);
+  return out;
+}
+
+export async function printCourierClosing(closing: CourierClosing): Promise<string> {
+  await ensureQzConnected();
+  let printer = getPrinterName();
+  if (!printer) {
+    try {
+      printer = await qz.printers.getDefault();
+    } catch {
+      printer = null;
+    }
+  }
+  if (!printer) throw new Error("No hay impresora elegida. Tocá \"🖨 Impresora\" arriba y elegila.");
+  const config = qz.configs.create(printer, { encoding: "CP437" });
+  try {
+    await qz.print(config, buildCierreDeliveryEscPos(closing).map(plainText));
+  } catch (error) {
+    throw new Error(`No se pudo imprimir en "${printer}". ${error instanceof Error ? error.message : ""}`.trim());
+  }
+  return printer;
+}
