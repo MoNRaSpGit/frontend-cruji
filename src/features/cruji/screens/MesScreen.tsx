@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { LineText } from "../components/LineText";
 import { SalesLineChart } from "../components/SalesLineChart";
-import { useCruji } from "../cruji.store";
+import { fetchMonth, useCruji, useServerData } from "../cruji.store";
 import { businessDate, money, timeOf } from "../cruji.format";
 import { DISCOUNT_PRODUCT_ID, isSpecialLine, localTotal, SURCHARGE_PRODUCT_ID } from "../cruji.menu";
 import type { Courier, CrujiState, Order, Payment } from "../cruji.types";
@@ -76,12 +76,17 @@ function kindLabel(order: Order, couriers: Courier[]) {
 }
 
 export function MesScreen() {
-  const { orders, couriers, dailyTotals } = useCruji();
+  const { couriers } = useCruji();
   const [openDay, setOpenDay] = useState<string | null>(null);
   const now = businessDate(); // dia comercial (corte 3 am)
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth());
   const [openWeeks, setOpenWeeks] = useState<Set<number>>(new Set([1]));
+  // 18/12/2026: el mes se pide al servidor al entrar a la pestaña (y al cambiar de mes), como en Joker.
+  const monthKey = year + "-" + String(month + 1).padStart(2, "0");
+  const { data: monthData, error: monthError } = useServerData(monthKey, () => fetchMonth(monthKey));
+  const orders = monthData?.orders ?? [];
+  const dailyTotals = monthData?.dailyTotals;
 
   const totals = monthValues(year, month, orders, now, "total", dailyTotals);
   const profits = monthValues(year, month, orders, now, "profit", dailyTotals);
@@ -140,6 +145,8 @@ export function MesScreen() {
         </div>
       </div>
 
+      {!monthData && <p className="hint">{monthError ? "No se pudo cargar el mes: " + monthError : "Cargando el mes…"}</p>}
+
       <div className="panel-top">
         <div className="stat hero">
           <span>Total del mes</span>
@@ -196,9 +203,7 @@ export function MesScreen() {
                         <tr key={item.day + "-detail"} className="day-detail">
                           <td colSpan={4}>
                             <p className="hint">
-                              {detail.length === 0
-                                ? "El detalle de cada pedido se ve desde el 1ro del mes pasado. De este día queda el total."
-                                : detail.length + " " + (detail.length === 1 ? "pedido" : "pedidos")}
+                              {detail.length} {detail.length === 1 ? "pedido" : "pedidos"}
                             </p>
                             {detail.map((order) => {
                               const shipping = order.total - localTotal(order);

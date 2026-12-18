@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { API_BASE_URL } from "../../shared/config/api";
 import { trackActivity } from "../../shared/state/activityLog";
 import { showNotice } from "../../shared/state/dialog";
@@ -114,6 +114,61 @@ function subscribe(listener: () => void) {
 
 export function useCruji(): CrujiState {
   return useSyncExternalStore(subscribe, () => state);
+}
+
+// Cambia cada vez que el servidor tiene algo nuevo (un pedido, un cambio de estado, de cualquier equipo).
+export function useStoreVersion(): number {
+  return useSyncExternalStore(subscribe, () => version);
+}
+
+// ---------------- Datos que se piden aparte (18/12/2026, como Joker) ----------------
+// El estado que se refresca cada 2 s es liviano (solo lo de hoy). Lo viejo se pide cuando una pestaña
+// lo necesita: Mes (el mes elegido) y el detalle de un cliente de cuenta corriente.
+const normalizeOrders = (list: Order[]): Order[] => list.map((order) => ({ ...order, lines: order.lines.map(normalizeSpecialLine) }));
+
+export type MonthData = { orders: Order[]; dailyTotals: Record<string, { total: number; profit: number }> };
+
+export async function fetchMonth(month: string): Promise<MonthData> {
+  const reply = (await api("/cruji/month?month=" + encodeURIComponent(month))) as unknown as Partial<MonthData>;
+  return { orders: normalizeOrders(reply.orders ?? []), dailyTotals: reply.dailyTotals ?? {} };
+}
+
+export async function fetchClientOrders(clientId: number): Promise<Order[]> {
+  const reply = (await api("/cruji/clients/" + clientId + "/orders")) as unknown as { orders?: Order[] };
+  return normalizeOrders(reply.orders ?? []);
+}
+
+// Pide un dato al servidor al abrir la pantalla (o al cambiar "key") y lo vuelve a pedir, sin tapar
+// la pantalla, cuando hay algo nuevo en el servidor. key = null: no pide nada.
+export function useServerData<T>(key: string | null, load: () => Promise<T>): { data: T | null; error: string } {
+  const serverVersion = useStoreVersion();
+  const [entry, setEntry] = useState<{ key: string; value: T } | null>(null);
+  const [error, setError] = useState("");
+  const sameKey = entry !== null && entry.key === key;
+  useEffect(() => {
+    if (!key) return;
+    let cancelled = false;
+    const timeoutId = window.setTimeout(
+      () => {
+        load()
+          .then((value) => {
+            if (cancelled) return;
+            setEntry({ key, value });
+            setError("");
+          })
+          .catch((loadError) => {
+            if (!cancelled) setError(loadError instanceof Error ? loadError.message : "No se pudo cargar.");
+          });
+      },
+      sameKey ? 400 : 0
+    );
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeoutId);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, serverVersion]);
+  return { data: sameKey ? entry.value : null, error };
 }
 
 export function useSyncStatus(): SyncStatus {

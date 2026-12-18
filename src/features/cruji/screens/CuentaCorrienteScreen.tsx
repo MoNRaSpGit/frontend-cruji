@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { PRINTING_ENABLED } from "../cruji.features";
-import { addClient, registerPayment, useCruji } from "../cruji.store";
+import { addClient, fetchClientOrders, registerPayment, useCruji, useServerData } from "../cruji.store";
 import { dateOf, money, timeOf } from "../cruji.format";
 import { printAccountStatement } from "../cruji.print";
 
@@ -13,7 +13,7 @@ function whenOf(iso: string) {
 // Como en Joker: izquierda para agregar clientes, al medio la lista y a la
 // derecha el detalle del cliente elegido.
 export function CuentaCorrienteScreen() {
-  const { clients, orders } = useCruji();
+  const { clients } = useCruji();
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
   const [newName, setNewName] = useState("");
@@ -24,6 +24,9 @@ export function CuentaCorrienteScreen() {
   const totalDebt = clients.reduce((sum, client) => sum + client.balance, 0);
   const filtered = clients.filter((client) => client.name.toLowerCase().includes(search.trim().toLowerCase()));
   const selected = clients.find((client) => client.id === selectedId) ?? null;
+  // 18/12/2026: los pedidos del cliente se piden al servidor al elegirlo (todos, no solo los de hoy).
+  const { data: clientOrders } = useServerData(selected ? "cliente-" + selected.id : null, () => fetchClientOrders(selected!.id));
+  const orders = clientOrders ?? [];
   // Una sola lista: pedidos (suman) y pagos (restan), lo mas nuevo arriba.
   const movements = selected
     ? [
@@ -154,7 +157,7 @@ export function CuentaCorrienteScreen() {
               </div>
               {/* 19/11/2026: imprime el estado de cuenta (lo que debe y sus movimientos). */}
               {PRINTING_ENABLED && (
-                <button type="button" className="btn" disabled={printing} onClick={() => void reprint()}>
+                <button type="button" className="btn" disabled={printing || !clientOrders} onClick={() => void reprint()}>
                   {printing ? "Imprimiendo…" : "🖨 Reimprimir ticket"}
                 </button>
               )}
