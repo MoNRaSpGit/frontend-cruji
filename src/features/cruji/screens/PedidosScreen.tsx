@@ -223,7 +223,7 @@ export function PedidosScreen() {
                       else markDelivered(order.id);
                     }}
                   >
-                    {statusText(order.status)} ›
+                    {statusText(order.status)}
                   </span>
                 ) : (
                   <span className={"status " + order.status}>{statusText(order.status)}</span>
@@ -255,19 +255,8 @@ export function PedidosScreen() {
                   </ul>
                   {order.note && <p className="note">📝 {order.note}</p>}
 
-                  {SIMPLE_MODE ? (
-                    // Modo simple: sin delivery ni repartidores; el estado avanza En preparación > Enviado > Entregado.
-                    order.status === "aceptado" || order.status === "en_camino" ? (
-                      <button
-                        type="button"
-                        className={"status-btn " + order.status}
-                        onClick={() => (order.status === "aceptado" ? markSent(order.id) : markDelivered(order.id))}
-                      >
-                        {statusText(order.status)}
-                        <small>{order.status === "aceptado" ? "Tocá para marcar Enviado" : "Tocá para marcar Entregado"}</small>
-                      </button>
-                    ) : null
-                  ) : (
+                  {/* Modo simple: sin delivery ni repartidores; el estado se cambia tocando la etiqueta de arriba. */}
+                  {!SIMPLE_MODE && (
                     <>
                   {/* 19/11/2026: elegir mostrador o delivery mientras se prepara. */}
                   {order.status === "aceptado" && order.kind !== "salon" && (
