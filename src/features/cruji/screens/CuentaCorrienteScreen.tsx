@@ -86,7 +86,6 @@ export function CuentaCorrienteScreen() {
             <h3>Agregar cliente</h3>
             <div className="form">
               <input placeholder="Nombre" value={newName} onChange={(event) => setNewName(event.target.value)} />
-              <input placeholder="Teléfono" inputMode="tel" value={newPhone} onChange={(event) => setNewPhone(event.target.value)} />
               <input placeholder="Dirección" value={newAddress} onChange={(event) => setNewAddress(event.target.value)} />
               <button type="button" className="btn primary" onClick={submitClient} disabled={!newName.trim()}>
                 + Agregar
@@ -110,7 +109,7 @@ export function CuentaCorrienteScreen() {
                 }}>
                 <span>
                   <strong>{client.name}</strong>
-                  <small>{client.phone || "Sin teléfono"}</small>
+                  {client.address ? <small>{client.address}</small> : null}
                 </span>
                 <b className={client.balance > 0 ? "debt" : "ok"}>{client.balance > 0 ? money(client.balance) : "Al día"}</b>
               </button>
