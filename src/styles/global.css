@@ -222,7 +222,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
   .no-print { display: none !important; }
 }
 
-.client-row { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 8px; }
+.client-row { display: grid; grid-template-columns: 1fr 1fr; /* 18/12/2026: solo nombre y direccion, mitad y mitad */ gap: 8px; }
 @media (max-width: 640px) { .client-row { grid-template-columns: 1fr; } }
 
 .sync { font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
