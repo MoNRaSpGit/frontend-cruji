@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { PRINTING_ENABLED, SIMPLE_MODE } from "../cruji.features";
+import { DELIVERY_ENABLED, PRINTING_ENABLED, SIMPLE_MODE } from "../cruji.features";
+import { useCourierDuty } from "../cruji.duty";
+import { tripOf } from "./DeliveriesScreen";
 import { ProfitStat } from "../components/ProfitStat";
 import { LineText } from "../components/LineText";
 import { PrintModal } from "../components/PrintModal";
@@ -26,6 +28,9 @@ const PAYMENT_LABEL = { efectivo: "Efectivo", tarjeta: "POS", cuenta: "Cuenta co
 // (pedido 1, 2, 3…) comprimidos. Al tocar uno se abre todo el detalle.
 export function PedidosScreen() {
   const { orders, couriers, register } = useCruji();
+  // Delivery (18/12/2026): al mandar un pedido solo se ofrecen los repartidores activos hoy (pestaña Deliveries).
+  const duty = useCourierDuty();
+  const activeCouriers = couriers.filter((item) => duty.isActive(item.id));
   const [openId, setOpenId] = useState<string | null>(null);
   const [ticket, setTicket] = useState<Order | null>(null);
   const [editing, setEditing] = useState<Order | null>(null);
@@ -74,6 +79,23 @@ export function PedidosScreen() {
   const cardSales = today.filter((order) => order.payment === "tarjeta").reduce((sum, order) => sum + localTotal(order), 0);
   const transferSales = today.filter((order) => order.payment === "transferencia").reduce((sum, order) => sum + localTotal(order), 0);
   const cashExpected = opening + cashSales - expensesTotal;
+  // Cierre de caja (18/12/2026): cuantos pedidos hubo por forma de pago y lo de cada delivery.
+  const countOf = (payment: Order["payment"]) => today.filter((order) => order.payment === payment).length;
+  const accountSales = today.filter((order) => order.payment === "cuenta").reduce((sum, order) => sum + localTotal(order), 0);
+  const courierRows = couriers
+    .map((courier) => {
+      const mine = today.filter((order) => order.courierId === courier.id);
+      const rest = tripOf(courier.id, orders);
+      return {
+        id: courier.id,
+        name: courier.name,
+        count: mine.length,
+        cash: mine.filter((order) => order.payment === "efectivo").reduce((sum, order) => sum + localTotal(order), 0),
+        change: duty.changeOf(courier.id),
+        pending: rest.length
+      };
+    })
+    .filter((row) => row.count > 0 || row.change > 0);
 
   return (
     <section>
@@ -170,14 +192,31 @@ export function PedidosScreen() {
             <h2>Cierre de caja</h2>
             <div className="close-summary">
               <div className="row between"><span>Caja inicial</span><b>{money(opening)}</b></div>
-              <div className="row between"><span>Ventas en efectivo</span><b>{money(cashSales)}</b></div>
-              <div className="row between"><span>Ventas con POS</span><b>{money(cardSales)}</b></div>
-              <div className="row between"><span>Ventas por transferencia</span><b>{money(transferSales)}</b></div>
+              <div className="row between"><span>Efectivo ({countOf("efectivo")} {countOf("efectivo") === 1 ? "pedido" : "pedidos"})</span><b>{money(cashSales)}</b></div>
+              <div className="row between"><span>POS ({countOf("tarjeta")} {countOf("tarjeta") === 1 ? "pedido" : "pedidos"})</span><b>{money(cardSales)}</b></div>
+              <div className="row between"><span>Transferencia ({countOf("transferencia")} {countOf("transferencia") === 1 ? "pedido" : "pedidos"})</span><b>{money(transferSales)}</b></div>
+              {countOf("cuenta") > 0 && <div className="row between"><span>Cuenta corriente ({countOf("cuenta")} {countOf("cuenta") === 1 ? "pedido" : "pedidos"})</span><b>{money(accountSales)}</b></div>}
               <div className="row between"><span>Gastos</span><b className="debt">− {money(expensesTotal)}</b></div>
               <div className="row between total-line"><span>Efectivo que tiene que haber</span><b>{money(cashExpected)}</b></div>
-              <div className="row between"><span>Total vendido ({today.length} pedidos)</span><b>{money(income)}</b></div>
+              <div className="row between"><span>Total vendido ({today.length} {today.length === 1 ? "pedido" : "pedidos"})</span><b>{money(income)}</b></div>
               <div className="row between"><span>Ganancia</span><b className="ok">{money(profit)}</b></div>
             </div>
+            {courierRows.length > 0 && (
+              <div className="close-summary">
+                <h3>Deliveries</h3>
+                {courierRows.map((row) => (
+                  <div key={row.id} className="row between">
+                    <span>
+                      🛵 {row.name}: {row.count} pedido{row.count === 1 ? "" : "s"}
+                      {row.pending > 0 ? " · " + row.pending + " sin rendir" : ""}
+                      <small className="hint"> · cambio {money(row.change)}</small>
+                    </span>
+                    <b>{money(row.change + row.cash)}</b>
+                  </div>
+                ))}
+                <p className="hint">Lo que tiene que traer cada uno: cambio + efectivo de sus pedidos.</p>
+              </div>
+            )}
             <p className="hint">Al cerrar, Pedidos arranca de cero (los pedidos quedan guardados en Mes).</p>
             <div className="modal-actions">
               <button
@@ -213,7 +252,7 @@ export function PedidosScreen() {
                 <b className="move-num">Pedido #{order.number}</b>
                 <span className="move-who">{order.table ? "Mesa " + order.table : order.clientName || CHANNEL_LABEL[order.channel]}</span>
                 <span className="move-time">{timeOf(order.createdAt)}</span>
-                {SIMPLE_MODE && (order.status === "aceptado" || order.status === "en_camino") ? (
+                {SIMPLE_MODE && (order.status === "aceptado" || order.status === "en_camino") && !(DELIVERY_ENABLED && order.kind === "delivery" && order.status === "aceptado") ? (
                   <span
                     role="button"
                     className={"status status-click " + order.status}
@@ -256,7 +295,7 @@ export function PedidosScreen() {
                   {order.note && <p className="note">📝 {order.note}</p>}
 
                   {/* Modo simple: sin delivery ni repartidores; el estado se cambia tocando la etiqueta de arriba. */}
-                  {!SIMPLE_MODE && (
+                  {(!SIMPLE_MODE || DELIVERY_ENABLED) && (
                     <>
                   {/* 19/11/2026: elegir mostrador o delivery mientras se prepara. */}
                   {order.status === "aceptado" && order.kind !== "salon" && (
@@ -273,11 +312,12 @@ export function PedidosScreen() {
                     <div className="couriers">
                       <span className="hint">Mandar con:</span>
                       <div className="row wrap">
-                        {couriers.map((item) => (
+                        {activeCouriers.map((item) => (
                           <button key={item.id} type="button" className="btn courier" onClick={() => assignCourier(order.id, item.id)}>
                             🛵 {item.name}
                           </button>
                         ))}
+                        {activeCouriers.length === 0 && <span className="hint">No hay deliveries activos. Activalos en la pestaña Deliveries.</span>}
                       </div>
                     </div>
                   )}

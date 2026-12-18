@@ -13,3 +13,8 @@ export const PRINTING_ENABLED = true; // 17/12/2026: se vuelve a activar (Ingres
 // Pedidos); en Pedidos cada pedido tiene un boton de estado (En preparacion > Enviado > Entregado)
 // y no hay repartidores, caja ni panel. No se borro nada: para volver a lo completo, poner false.
 export const SIMPLE_MODE = true;
+
+// Delivery (18/12/2026): se activa de a poco sobre el modo simple. Pestañas Deliveries y Mes, elegir
+// repartidor al mandar un pedido (Pedidos) y cierre de caja con el detalle por repartidor.
+// Para volver al modo simple puro, poner false.
+export const DELIVERY_ENABLED = true;

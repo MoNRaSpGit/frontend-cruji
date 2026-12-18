@@ -166,6 +166,12 @@ export function assignCourier(id: string, courierId: number) {
   patchOrder(id, { action: "courier", courierId });
 }
 
+// Cambiar el nombre de un repartidor (18/12/2026).
+export function renameCourier(id: number, name: string) {
+  trackActivity("accion", "Repartidor renombrado: " + name);
+  return write("/cruji/couriers/" + id, "PUT", { name });
+}
+
 export function markSent(id: string) {
   trackActivity("accion", "Pedido marcado como enviado");
   patchOrder(id, { action: "sent" });

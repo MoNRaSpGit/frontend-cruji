@@ -16,7 +16,7 @@ import { SyncBadge } from "./components/SyncBadge";
 import { PrinterSettings } from "./components/PrinterSettings";
 import { trackActivity } from "../../shared/state/activityLog";
 import { useCruji } from "./cruji.store";
-import { ACCOUNTS_ENABLED, SIMPLE_MODE } from "./cruji.features";
+import { ACCOUNTS_ENABLED, DELIVERY_ENABLED, SIMPLE_MODE } from "./cruji.features";
 
 type Tab = "pedidos" | "nuevo" | "deliveries" | "cuenta" | "productos" | "stock" | "mes";
 
@@ -49,7 +49,7 @@ export function CajaPage({ onLogout }: { onLogout?: () => void }) {
 
   // Plan 1: solo Nuevo pedido, Pedidos y Productos. Plan 2: todo.
   // Modo simple: solo Nuevo pedido y Pedidos (cruji.features.ts).
-  const tabs = SIMPLE_MODE ? TABS.filter((item) => item.id === "nuevo" || item.id === "pedidos") : plan === 1 ? TABS.filter((item) => PLAN1_TABS.includes(item.id)) : TABS;
+  const tabs = SIMPLE_MODE ? TABS.filter((item) => item.id === "nuevo" || item.id === "pedidos" || (DELIVERY_ENABLED && (item.id === "deliveries" || item.id === "mes"))) : plan === 1 ? TABS.filter((item) => PLAN1_TABS.includes(item.id)) : TABS;
 
   function pickPlan(next: CrujiPlan) {
     setPlan(next);
@@ -86,12 +86,12 @@ export function CajaPage({ onLogout }: { onLogout?: () => void }) {
       <div className="caja-body">
         <div className="caja-main">
           {tab === "pedidos" && <PedidosScreen />}
-          {tab === "deliveries" && plan === 2 && <DeliveriesScreen />}
+          {tab === "deliveries" && (plan === 2 || SIMPLE_MODE) && <DeliveriesScreen />}
           {tab === "nuevo" && <NuevoPedidoScreen onCreated={() => setTab("pedidos")} />}
           {ACCOUNTS_ENABLED && tab === "cuenta" && <CuentaCorrienteScreen />}
           {tab === "productos" && <ProductosScreen />}
           {tab === "stock" && <StockScreen />}
-          {tab === "mes" && plan === 2 && <MesScreen />}
+          {tab === "mes" && (plan === 2 || SIMPLE_MODE) && <MesScreen />}
         </div>
         <nav className="sidebar">
           {tabs.map((item) => (
