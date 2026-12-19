@@ -296,7 +296,19 @@ export function PedidosScreen() {
               <button type="button" className="move-head" onClick={() => setOpenId(open ? null : order.id)}>
                 <b className="move-num">Pedido #{order.number}</b>
                 {/* 19/12/2026: en el renglon cerrado va la direccion (si hay); el nombre se ve al abrirlo. */}
-                <span className="move-who">{order.table ? "Mesa " + order.table : order.address ? "📍 " + order.address : order.clientName || CHANNEL_LABEL[order.channel]}</span>
+                <span className="move-who">
+                  {order.table ? (
+                    "Mesa " + order.table
+                  ) : order.address ? (
+                    "📍 " + order.address
+                  ) : (
+                    // Sin direccion: lo levantan en el local.
+                    <span className="counter-tag">
+                      <img src={import.meta.env.BASE_URL + "app-logo.png"} alt="" />
+                      Mostrador
+                    </span>
+                  )}
+                </span>
                 <span className="move-time">{timeOf(order.createdAt)}</span>
                 {SIMPLE_MODE && (order.status === "aceptado" || order.status === "en_camino") && !(DELIVERY_ENABLED && order.kind === "delivery" && order.status === "aceptado") ? (
                   <span
