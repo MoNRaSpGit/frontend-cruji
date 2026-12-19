@@ -26,6 +26,20 @@ export function NuevoPedidoScreen({ onCreated }: { onCreated: () => void }) {
   const [created, setCreated] = useState<Order | null>(null);
 
   const [saving, setSaving] = useState(false);
+  // Lo que falta para ingresar (19/12/2026): se marca en rojo y se lleva la pantalla hasta ahi.
+  const [missing, setMissing] = useState<"" | "address" | "client" | "product">("");
+  const missingAddress = missing === "address" && !address.trim() && !counter;
+  const missingClient = missing === "client" && !clientName.trim();
+  const missingProduct = missing === "product" && lines.length === 0;
+  function pointAt(what: "address" | "client" | "product") {
+    setMissing(what);
+    setError("");
+    requestAnimationFrame(() => {
+      const element = document.querySelector<HTMLElement>(what === "product" ? ".new-order .tiles" : '.new-order [data-field="' + what + '"]');
+      element?.scrollIntoView({ block: "center", behavior: "smooth" });
+      element?.focus({ preventScroll: true }); // en los campos queda el cursor titilando
+    });
+  }
 
   // Caja sin iniciar (20/11/2026): al ingresar el pedido se pide el monto de la
   // caja inicial; "Seguir sin caja" la deja en $0. Despues sigue el pedido.
@@ -45,8 +59,8 @@ export function NuevoPedidoScreen({ onCreated }: { onCreated: () => void }) {
 
   async function submit(registerChecked = false) {
     if (saving) return;
-    if (lines.length === 0) return setError("Agregá al menos un producto.");
-    if (payment === "cuenta" && !clientName.trim()) return setError("Para cuenta corriente poné el nombre del cliente.");
+    if (payment === "cuenta" && !clientName.trim()) return pointAt("client");
+    if (lines.length === 0) return pointAt("product");
     if (!registerChecked && register && !register.openingSet) {
       setAskRegister(true);
       return;
@@ -101,6 +115,7 @@ export function NuevoPedidoScreen({ onCreated }: { onCreated: () => void }) {
     setPhone("");
     setAddress("");
     setCounter(false);
+    setMissing("");
     setPayment("efectivo");
     setCard("sin");
     if (!PRINTING_ENABLED) onCreated();
@@ -134,8 +149,7 @@ export function NuevoPedidoScreen({ onCreated }: { onCreated: () => void }) {
       }
       event.preventDefault();
       if (event.repeat || saving) return;
-      if (lines.length === 0) return setError("Agregá al menos un producto.");
-      if (!address.trim() && !counter) return setError("Para confirmar con Enter poné la dirección o tocá Mostrador.");
+      if (!address.trim() && !counter) return pointAt("address");
       void submit();
     }
     window.addEventListener("keydown", onKey, true);
@@ -150,13 +164,15 @@ export function NuevoPedidoScreen({ onCreated }: { onCreated: () => void }) {
         <div className="client-row">
           {/* 18/11/2026: sin sugerencias ni nada precargado. Los clientes guardados
               se eligen solo en la lista de cuenta corriente (abajo). */}
-          <input placeholder="Nuevo cliente" autoComplete="off" value={clientName} onChange={(event) => setClientName(event.target.value)} />
-          <input placeholder="Dirección" autoComplete="off" value={address} onChange={(event) => setAddress(event.target.value)} />
+          <input data-field="client" className={missingClient ? "field-missing" : undefined} placeholder="Nuevo cliente" autoComplete="off" value={clientName} onChange={(event) => setClientName(event.target.value)} />
+          <input data-field="address" className={missingAddress ? "field-missing" : undefined} placeholder="Dirección" autoComplete="off" value={address} onChange={(event) => setAddress(event.target.value)} />
         </div>
 
+        {missingClient && <p className="field-alert" role="alert">⚠ Falta el nombre del cliente (es cuenta corriente)</p>}
+        {missingAddress && <p className="field-alert" role="alert">⚠ Falta la dirección, o tocá Mostrador</p>}
         <button
           type="button"
-          className={counter && !address.trim() ? "counter-button on" : "counter-button"}
+          className={counter && !address.trim() ? "counter-button on" : missingAddress ? "counter-button missing" : "counter-button"}
           aria-pressed={counter && !address.trim()}
           onClick={() => {
             setCounter(!(counter && !address.trim()));
@@ -206,7 +222,10 @@ export function NuevoPedidoScreen({ onCreated }: { onCreated: () => void }) {
         )}
       </div>
 
-      <ProductPicker lines={lines} onChange={setLines} />
+      {missingProduct && <p className="field-alert" role="alert">⚠ Falta elegir un producto</p>}
+      <div className={missingProduct ? "picker-missing" : undefined}>
+        <ProductPicker lines={lines} onChange={setLines} />
+      </div>
       <textarea className="note-input" placeholder="Nota para cocina" value={note} onChange={(event) => setNote(event.target.value)} />
       {error && <p className="error">{error}</p>}
       <button type="button" className="btn primary wide" onClick={() => void submit()} disabled={saving}>

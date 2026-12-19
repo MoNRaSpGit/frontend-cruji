@@ -181,6 +181,13 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .tile-ingredients { font-size: 11px; color: var(--muted); line-height: 1.25; }
 /* Mostrador / Delivery (19/12/2026) */
 .counter-button { display: block; width: 100%; margin-top: 8px; padding: 12px; background: var(--card-2); border: 2px solid var(--line); border-radius: 12px; color: var(--muted); font-weight: 700; }
+/* Lo que falta para ingresar (19/12/2026) */
+.field-missing, .field-missing:focus { border: 2px solid var(--bad); box-shadow: 0 0 0 4px rgba(255, 82, 82, 0.35); animation: field-shake 0.35s ease-in-out; }
+.field-missing::placeholder { color: var(--bad); }
+.field-alert { margin: 6px 0 0; color: var(--bad); font-weight: 700; font-size: 14px; }
+.counter-button.missing { border-color: var(--bad); color: var(--text); }
+.picker-missing .tiles { outline: 2px solid var(--bad); outline-offset: 4px; border-radius: 14px; animation: field-shake 0.35s ease-in-out; }
+@keyframes field-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 .counter-button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .counter-tag { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 3px; border-radius: 999px; background: rgba(var(--accent-rgb), 0.18); border: 1px solid var(--accent); color: var(--text); font-weight: 700; font-size: 13px; vertical-align: middle; }
 .counter-tag img { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; }
