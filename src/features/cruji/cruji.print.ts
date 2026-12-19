@@ -1,6 +1,7 @@
 import qz from "qz-tray";
 import { API_BASE_URL } from "../../shared/config/api";
 import { pendingMoves } from "./cruji.account";
+import { REINFORCED_LABEL } from "./cruji.menu";
 import type { AccountClient, Order, OrderLine } from "./cruji.types";
 import { renderClienteTicketPng, renderPagoTicketPng, type PaymentReceipt } from "./cruji.ticketImage";
 import { getCrujiState } from "./cruji.store";
@@ -8,7 +9,7 @@ import { getCrujiState } from "./cruji.store";
 // Comanda con "CON ..." (20/11/2026): para un renglon con algun "SIN" devuelve
 // lo que SI lleva (con "A / B" resuelto a la opcion elegida), los agregados
 // pagos aparte y la nota chica de lo que se saco. Sin "SIN" devuelve null.
-export function comandaDetail(line: OrderLine): { con: string[]; added: string[]; note: string } | null {
+export function comandaDetail(line: OrderLine): { con: string[]; added: string[]; note: string; reinforced: boolean } | null {
   const removed = line.removed ?? [];
   // 11/12/2026 (Cruji): si el producto tiene ingredientes/opciones, la comanda SIEMPRE los lista ("CON ..."), no solo cuando algo va SIN.
   const product = (getCrujiState().products ?? []).find((item) => item.id === line.productId);
@@ -32,8 +33,9 @@ export function comandaDetail(line: OrderLine): { con: string[]; added: string[]
       con.push(item);
     }
   }
-  const added = extras.filter((extra) => !swapped.includes(extra));
-  return { con, added, note: notes.join(" · ") };
+  // "Reforzado" (19/12/2026) no es un agregado mas: va aparte y bien visible.
+  const added = extras.filter((extra) => !swapped.includes(extra) && extra !== REINFORCED_LABEL);
+  return { con, added, note: notes.join(" · "), reinforced: extras.includes(REINFORCED_LABEL) };
 }
 
 // ======================================================================
@@ -253,6 +255,7 @@ export function buildComandaEscPos(order: Order): string[] {
     out.push(BOLD_ON + SIZE_DOUBLE + rows.join("\n") + "\n" + SIZE_NORMAL + BOLD_OFF);
     // 20/11/2026 (pedido de la duena): si algo va SIN, la comanda muestra solo lo
     // que SI lleva ("CON ..." uno por renglon) y abajo, chico, lo que se saco.
+    if (line.extras?.includes(REINFORCED_LABEL)) out.push("   " + REVERSE_ON + BOLD_ON + SIZE_TALL + " REFORZADO " + REVERSE_OFF + "\n" + SIZE_NORMAL + BOLD_OFF);
     const detail = comandaDetail(line);
     if (detail) {
       for (const item of detail.con) out.push("   " + BOLD_ON + SIZE_TALL + "CON " + item + "\n" + SIZE_NORMAL + BOLD_OFF);
@@ -260,7 +263,7 @@ export function buildComandaEscPos(order: Order): string[] {
       if (detail.note) for (const row of wrap("(" + detail.note + ")", WIDTH - 3)) out.push("   " + row + "\n");
     } else {
       for (const item of line.removed ?? []) out.push("   " + REVERSE_ON + BOLD_ON + SIZE_TALL + " SIN " + REVERSE_OFF + " " + item + "\n" + SIZE_NORMAL + BOLD_OFF);
-      for (const item of line.extras ?? []) out.push("   " + BOLD_ON + SIZE_TALL + "[+] " + item + "\n" + SIZE_NORMAL + BOLD_OFF);
+      for (const item of (line.extras ?? []).filter((extra) => extra !== REINFORCED_LABEL)) out.push("   " + BOLD_ON + SIZE_TALL + "[+] " + item + "\n" + SIZE_NORMAL + BOLD_OFF);
     }
     // Nota de este producto (20/11/2026): bien visible para la cocina.
     if (line.note) {

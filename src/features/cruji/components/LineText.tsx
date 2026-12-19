@@ -8,6 +8,7 @@ export function lineParts(line: OrderLine): { title: string; rows: string[] } {
   const detail = comandaDetail(line);
   if (!detail) return { title: line.name, rows: [] };
   const rows: string[] = [];
+  if (detail.reinforced) rows.push("💪 reforzado");
   if (detail.con.length) rows.push("con " + detail.con.join(", ").toLowerCase());
   if (detail.added.length) rows.push("con " + detail.added.join(", ").toLowerCase());
   // Del detalle solo se muestra lo que se saco ("sin ..."); el cambio de opcion ya esta en "con ...".

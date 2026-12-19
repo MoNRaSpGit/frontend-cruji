@@ -50,9 +50,17 @@ export function saucesFor(product: { category: string }): readonly string[] {
   return product.category === "Combos" ? COMBO_SAUCES : [];
 }
 
+// "Reforzado" (19/12/2026, pedido del cliente): opcion de cualquier producto que no sea bebida; suma un
+// monto fijo. OJO: la web (frontend-cruji-menu) y el servidor (pedidos web) usan el mismo valor.
+export const REINFORCED_PRICE = 100;
+export const REINFORCED_LABEL = "Reforzado";
+export function canReinforce(product: { category: string }): boolean {
+  return product.category !== "Bebidas";
+}
+
 // Costo de envio (20/11/2026): opciones fijas. Va como renglon del pedido con
 // este productId (no es un producto del menu: costo 0, no sale en la comanda).
-export const SHIPPING_OPTIONS = [0, 25, 30, 40, 50] as const;
+export const SHIPPING_OPTIONS = [0, 25, 30, 40, 60] as const; // 19/12/2026: el de $50 pasa a $60
 export const SHIPPING_PRODUCT_ID = "envio";
 
 // Recargo por pagar con tarjeta (POS) (02/12/2026, pedido de la duena): debito +7%,

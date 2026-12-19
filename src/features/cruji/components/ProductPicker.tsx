@@ -1,7 +1,7 @@
 import { EXTRA_COST_ENABLED } from "../cruji.features";
 import { useState } from "react";
 import { LineText } from "./LineText";
-import { EXTRA_SAUCE_PRICE, extraSaucesCost, pizzaExtrasFor, saucesFor } from "../cruji.menu";
+import { canReinforce, EXTRA_SAUCE_PRICE, extraSaucesCost, pizzaExtrasFor, REINFORCED_LABEL, REINFORCED_PRICE, saucesFor } from "../cruji.menu";
 import { money } from "../cruji.format";
 import { categoriesOf, productsOf, useCruji } from "../cruji.store";
 import type { OrderLine, Product } from "../cruji.types";
@@ -67,6 +67,8 @@ export function ProductPicker({ lines, onChange, searchOnly = false }: Props) {
   // Eleccion en ingredientes "A / B" (clave = el ingrediente tal cual).
   const [picks, setPicks] = useState<Record<string, string>>({});
   const [modalNote, setModalNote] = useState("");
+  // "Reforzado" (19/12/2026) del producto abierto.
+  const [reinforced, setReinforced] = useState(false);
   // Salsas del combo abierto (11/12/2026): cantidad de cada una (se pueden repetir; la 1ra va incluida).
   const [sauceCounts, setSauceCounts] = useState<Record<string, number>>({});
   const sauceTotal = Object.values(sauceCounts).reduce((sum, n) => sum + n, 0);
@@ -84,17 +86,18 @@ export function ProductPicker({ lines, onChange, searchOnly = false }: Props) {
   }
 
   // Suma una linea; si ya existe igual (mismo producto, extras y "sin") sube la cantidad.
-  function addLine(product: Product, extraIds: string[], removedOnly: string[] = [], swaps: { from: string; to: string }[] = [], itemNote = "", sauceList: string[] = [], sauceQty = 0) {
+  function addLine(product: Product, extraIds: string[], removedOnly: string[] = [], swaps: { from: string; to: string }[] = [], itemNote = "", sauceList: string[] = [], sauceQty = 0, strong = false) {
     const extras = pizzaExtrasFor(product).filter((extra) => extraIds.includes(extra.id));
     const extraCost = extras.reduce((sum, extra) => sum + extra.cost, 0);
     let name = extras.length ? product.name + " + " + extras.map((extra) => extra.label.toLowerCase()).join(", ") : product.name;
+    if (strong) name += " · reforzado";
     if (swaps.length) name += " · con " + swaps.map((swap) => swap.to.toLowerCase()).join(", ");
     if (sauceList.length) name += " · " + sauceList.map((sauce) => sauce.toLowerCase()).join(", ");
     if (removedOnly.length) name += " · sin " + removedOnly.join(", ");
     // En la comanda: "SIN Cheddar" + "[+] Muzzarella".
     const removedItems = [...removedOnly, ...swaps.map((swap) => swap.from)];
     const swapExtras = swaps.map((swap) => swap.to);
-    const price = product.price + extras.reduce((sum, extra) => sum + extra.price, 0) + extraSaucesCost(sauceQty);
+    const price = product.price + extras.reduce((sum, extra) => sum + extra.price, 0) + extraSaucesCost(sauceQty) + (strong ? REINFORCED_PRICE : 0);
     // Suma al renglon igual (mismo nombre y misma nota); si no, renglon nuevo.
     const note = itemNote.trim() || undefined;
     const sameIndex = lines.findIndex((line) => line.name === name && (line.note ?? "") === (note ?? ""));
@@ -102,21 +105,22 @@ export function ProductPicker({ lines, onChange, searchOnly = false }: Props) {
     else
       onChange([
         ...lines,
-        { productId: product.id, name, baseName: product.name, price, qty: 1, extras: [...extras.map((extra) => extra.label), ...swapExtras, ...sauceList], removed: removedItems, extraCost, note }
+        { productId: product.id, name, baseName: product.name, price, qty: 1, extras: [...(strong ? [REINFORCED_LABEL] : []), ...extras.map((extra) => extra.label), ...swapExtras, ...sauceList], removed: removedItems, extraCost, note }
       ]);
   }
 
-  // Productos con ingredientes (o pizzas, que tienen extras) abren la ventanita;
-  // el resto se agrega directo.
+  // Todo lo que se puede reforzar abre la ventanita (19/12/2026), igual que lo que
+  // tiene ingredientes o extras; las bebidas se agregan directo.
   function tapProduct(product: Product) {
     // Los combos abren la ventanita aunque no tengan ingredientes: ahi se eligen las salsas (17/12/2026).
-    if (product.category === "Pizzas" || (product.ingredients?.length ?? 0) > 0 || saucesFor(product).length > 0) {
+    if (canReinforce(product) || product.category === "Pizzas" || (product.ingredients?.length ?? 0) > 0 || saucesFor(product).length > 0) {
       setChosen([]);
       setExtraSearch("");
       setRemoved([]);
       setPicks({});
       setSauceCounts({});
       setModalNote("");
+      setReinforced(false);
       setExtrasFor(product);
     } else {
       addLine(product, []);
@@ -313,6 +317,14 @@ export function ProductPicker({ lines, onChange, searchOnly = false }: Props) {
             <h2>
               {extrasFor.emoji} {extrasFor.name}
             </h2>
+            {canReinforce(extrasFor) && (
+              <div className="extras">
+                <button type="button" className={reinforced ? "extra on" : "extra"} aria-pressed={reinforced} onClick={() => setReinforced(!reinforced)}>
+                  <span>{reinforced ? "✓ " : ""}💪 Reforzado</span>
+                  <b>+ {money(REINFORCED_PRICE)}</b>
+                </button>
+              </div>
+            )}
             {(extrasFor.ingredients?.length ?? 0) > 0 && (
               <>
                 <p className="hint">{extrasFor.ingredients!.every((item) => !!choiceOptions(item)) ? "Elegí una opción:" : "Ingredientes: destildá lo que va SIN."}</p>
@@ -424,11 +436,11 @@ export function ProductPicker({ lines, onChange, searchOnly = false }: Props) {
                     .map((item) => ({ options: choiceOptions(item), picked: picks[item] }))
                     .filter((entry): entry is { options: string[]; picked: string } => !!entry.options && !!entry.picked && entry.picked !== entry.options[0])
                     .map((entry) => ({ from: entry.options[0], to: entry.picked }));
-                  addLine(extrasFor, chosen, removed, swaps, modalNote, sauceLabels(extrasFor), sauceTotal);
+                  addLine(extrasFor, chosen, removed, swaps, modalNote, sauceLabels(extrasFor), sauceTotal, reinforced);
                   setExtrasFor(null);
                 }}
               >
-                Agregar · {money(extrasFor.price + pizzaExtrasFor(extrasFor).filter((extra) => chosen.includes(extra.id)).reduce((sum, extra) => sum + extra.price, 0) + extraSaucesCost(sauceTotal))}
+                Agregar · {money(extrasFor.price + pizzaExtrasFor(extrasFor).filter((extra) => chosen.includes(extra.id)).reduce((sum, extra) => sum + extra.price, 0) + extraSaucesCost(sauceTotal) + (reinforced ? REINFORCED_PRICE : 0))}
               </button>
               <button type="button" className="btn" onClick={() => setExtrasFor(null)}>
                 Cancelar
