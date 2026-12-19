@@ -348,7 +348,14 @@ export function PedidosScreen() {
                     <button
                       type="button"
                       className={order.kind === "delivery" ? "kind-toggle on" : "kind-toggle"}
-                      onClick={() => setOrderKind(order.id, order.kind === "delivery" ? "retiro" : "delivery")}
+                      onClick={() => {
+                        // 18/12/2026: sin delivery activo no se pasa a delivery; se avisa.
+                        if (order.kind !== "delivery" && activeCouriers.length === 0) {
+                          void showNotice("No hay ningún delivery activo. Activalo en la pestaña Deliveries.");
+                          return;
+                        }
+                        setOrderKind(order.id, order.kind === "delivery" ? "retiro" : "delivery");
+                      }}
                     >
                       🛵 Delivery{order.kind === "delivery" ? " ✓" : ""}
                     </button>
@@ -366,19 +373,14 @@ export function PedidosScreen() {
                       </div>
                     </div>
                   )}
-                  {order.status === "aceptado" && order.kind !== "delivery" && (
+                  {/* 18/12/2026 (pedido explicito): el estado (En preparacion > Enviado > Entregado) se cambia
+                      SOLO tocando la etiqueta de arriba a la derecha; aca ya no hay boton de "Entregado". */}
+                  {!SIMPLE_MODE && order.status === "aceptado" && order.kind !== "delivery" && (
                     <button type="button" className="btn primary" onClick={() => markDelivered(order.id)}>
                       {order.kind === "salon" ? "Cobrar y cerrar mesa" : "Entregado al cliente"}
                     </button>
                   )}
-                  {order.status === "en_camino" && (
-                    <div className="row between">
-                      <span className="route">🛵 En camino con {courier?.name}</span>
-                      <button type="button" className="btn primary small" onClick={() => markDelivered(order.id)}>
-                        Marcar entregado
-                      </button>
-                    </div>
-                  )}
+                  {order.status === "en_camino" && courier && <p className="route">🛵 En camino con {courier.name}</p>}
                     </>
                   )}
                   {order.status === "entregado" && courier && <p className="hint">Entregado por {courier.name}</p>}
