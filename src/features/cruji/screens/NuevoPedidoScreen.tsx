@@ -6,6 +6,8 @@ import { ACCOUNTS_ENABLED, PRINTING_ENABLED, SIMPLE_MODE } from "../cruji.featur
 import type { Order, OrderLine, Payment } from "../cruji.types";
 import { surchargeLine, type CardType } from "../cruji.menu";
 import { getDefaultCopies, setDefaultCopies, type Copies } from "../cruji.print";
+import { clearResumeRequest, pauseOrder, takePausedOrder, useResumeRequest } from "../cruji.paused";
+import { showNotice } from "../../../shared/state/dialog";
 
 // La caja ingresa el pedido que llega por WhatsApp o en el mostrador.
 export function NuevoPedidoScreen({ onCreated }: { onCreated: () => void }) {
@@ -26,6 +28,67 @@ export function NuevoPedidoScreen({ onCreated }: { onCreated: () => void }) {
   const [created, setCreated] = useState<Order | null>(null);
 
   const [saving, setSaving] = useState(false);
+  const [pauseNotice, setPauseNotice] = useState("");
+  // Retomar (19/12/2026): lo pide el aviso flotante (PausedOrdersPopup) desde cualquier pestaña.
+  const resumeId = useResumeRequest();
+
+  // ---- Pedidos en pausa (19/12/2026, igual que EME) ----
+  const hasDraft = lines.length > 0 || Boolean(clientName.trim() || address.trim() || note.trim());
+
+  function clearForm() {
+    setLines([]);
+    setNote("");
+    setClientName("");
+    setPhone("");
+    setAddress("");
+    setCounter(false);
+    setMissing("");
+    setPayment("efectivo");
+    setCard("sin");
+    setError("");
+  }
+
+  function pauseCurrent(): boolean {
+    if (!hasDraft) return true;
+    if (!pauseOrder({ clientName, phone, address, counter, payment, card, note, lines })) {
+      void showNotice("Ya tenés 10 pedidos en pausa. Retomá o descartá alguno antes.");
+      return false;
+    }
+    clearForm();
+    return true;
+  }
+
+  function handlePause() {
+    if (!hasDraft) return;
+    const label = clientName.trim() || "El pedido";
+    if (pauseCurrent()) setPauseNotice(`⏸ ${label} quedó en pausa. Ya podés armar otro.`);
+  }
+
+  // Retomar: si habia otro pedido a medio armar, ese pasa a la pausa (se intercambian).
+  function handleResume(id: string) {
+    if (hasDraft && !pauseCurrent()) return;
+    const draft = takePausedOrder(id);
+    if (!draft) return;
+    setClientName(draft.clientName);
+    setPhone(draft.phone);
+    setAddress(draft.address);
+    setCounter(draft.counter);
+    setPayment(draft.payment);
+    setCard(draft.card);
+    setNote(draft.note);
+    setLines(draft.lines);
+    setMissing("");
+    setError("");
+    setPauseNotice(`▶ Retomaste ${draft.clientName.trim() || "el pedido"}.`);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  useEffect(() => {
+    if (!resumeId) return;
+    clearResumeRequest();
+    handleResume(resumeId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resumeId]);
   // Lo que falta para ingresar (19/12/2026): se marca en rojo y se lleva la pantalla hasta ahi.
   const [missing, setMissing] = useState<"" | "address" | "client" | "product">("");
   const missingAddress = missing === "address" && !address.trim() && !counter;
@@ -133,6 +196,8 @@ export function NuevoPedidoScreen({ onCreated }: { onCreated: () => void }) {
     function onKey(event: KeyboardEvent) {
       if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
       const target = event.target as HTMLElement;
+      // El aviso de pedidos en pausa y el boton "En pausa" manejan su propio Enter.
+      if (target.closest?.(".paused-pop, .pause-btn")) return;
       // La nota de un renglon tiene su propio Enter; las listas tambien.
       if (target.classList?.contains("cart-note-input") || target.tagName === "SELECT") return;
       const modal = document.querySelector(".modal-backdrop");
@@ -228,9 +293,15 @@ export function NuevoPedidoScreen({ onCreated }: { onCreated: () => void }) {
       </div>
       <textarea className="note-input" placeholder="Nota para cocina" value={note} onChange={(event) => setNote(event.target.value)} />
       {error && <p className="error">{error}</p>}
-      <button type="button" className="btn primary wide" onClick={() => void submit()} disabled={saving}>
-        {saving ? "Guardando…" : "Ingresar pedido"}
-      </button>
+      {pauseNotice && <p className="hint ok">{pauseNotice}</p>}
+      <div className="order-actions">
+        <button type="button" className="btn pause-btn" onClick={handlePause} disabled={saving || !hasDraft}>
+          ⏸ En pausa
+        </button>
+        <button type="button" className="btn primary wide" onClick={() => void submit()} disabled={saving}>
+          {saving ? "Guardando…" : "Ingresar pedido"}
+        </button>
+      </div>
 
       {/* El pedido ya esta guardado: se elige 1 o 2 tickets y se imprime (19/11/2026). */}
       {askRegister && (

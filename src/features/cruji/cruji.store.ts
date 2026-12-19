@@ -351,9 +351,9 @@ export async function startRegister(amount: number): Promise<boolean> {
 }
 
 // Editar / anular un pedido ya ingresado (20/11/2026).
-export async function editOrder(id: string, lines: OrderLine[]): Promise<boolean> {
-  trackActivity("accion", "Pedido editado");
-  return (await write("/cruji/orders/" + encodeURIComponent(id), "PUT", { lines })) !== null;
+export async function editOrder(id: string, lines: OrderLine[], change?: { payment: Payment; clientName?: string }): Promise<boolean> {
+  trackActivity("accion", change ? "Pedido editado (medio de pago)" : "Pedido editado");
+  return (await write("/cruji/orders/" + encodeURIComponent(id), "PUT", { lines, ...change })) !== null;
 }
 
 export function cancelOrder(id: string) {

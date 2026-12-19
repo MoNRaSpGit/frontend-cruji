@@ -16,6 +16,8 @@ import { SyncBadge } from "./components/SyncBadge";
 import { PrinterSettings } from "./components/PrinterSettings";
 import { trackActivity } from "../../shared/state/activityLog";
 import { useCruji } from "./cruji.store";
+import { requestResume, usePausedOrders } from "./cruji.paused";
+import { PausedOrdersPopup } from "./components/PausedOrdersPopup";
 import { ACCOUNTS_ENABLED, DELIVERY_ENABLED, SIMPLE_MODE } from "./cruji.features";
 
 type Tab = "pedidos" | "nuevo" | "deliveries" | "cuenta" | "productos" | "stock" | "mes";
@@ -62,6 +64,8 @@ export function CajaPage({ onLogout }: { onLogout?: () => void }) {
     trackActivity("seccion", "Abrió " + (TABS.find((item) => item.id === next)?.label ?? next));
   }
 
+  // Pedidos en pausa (19/12/2026): se ven en el menu aunque este en otra pestaña.
+  const paused = usePausedOrders();
   const incoming = orders.filter((order) => order.status === "por_aceptar");
 
   return (
@@ -99,12 +103,19 @@ export function CajaPage({ onLogout }: { onLogout?: () => void }) {
               <span className="side-icon">{item.icon}</span>
               <span className="side-label">{item.label}</span>
               {item.id === "pedidos" && incoming.length > 0 && <span className="dot">{incoming.length}</span>}
+              {item.id === "nuevo" && paused.length > 0 && <span className="dot dot-paused">⏸ {paused.length}</span>}
             </button>
           ))}
         </nav>
       </div>
 
       <IncomingOrders orders={incoming} />
+      <PausedOrdersPopup
+        onResume={(id) => {
+          requestResume(id);
+          setTab("nuevo");
+        }}
+      />
       {showPrinter && <PrinterSettings onClose={() => setShowPrinter(false)} />}
       {showPlan && <PlanModal plan={plan} onPick={pickPlan} onClose={() => setShowPlan(false)} />}
       {showColors && <ThemeModal theme={theme} onPick={pickTheme} onClose={() => setShowColors(false)} />}
