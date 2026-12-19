@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { ProductPicker } from "../components/ProductPicker";
 import { PrintModal } from "../components/PrintModal";
 import { createOrder, startRegister, useCruji } from "../cruji.store";
@@ -13,7 +13,8 @@ export function NuevoPedidoScreen({ onCreated }: { onCreated: () => void }) {
   const [clientName, setClientName] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
-  const addressRef = useRef<HTMLInputElement>(null);
+  // Boton "Mostrador" (19/12/2026): el pedido lo levantan en el local.
+  const [counter, setCounter] = useState(false);
   const [payment, setPayment] = useState<Payment>("efectivo");
   // POS (02/12/2026): debito +7% o credito +15%.
   const [card, setCard] = useState<CardType>("sin");
@@ -99,6 +100,7 @@ export function NuevoPedidoScreen({ onCreated }: { onCreated: () => void }) {
     setClientName("");
     setPhone("");
     setAddress("");
+    setCounter(false);
     setPayment("efectivo");
     setCard("sin");
     if (!PRINTING_ENABLED) onCreated();
@@ -114,31 +116,24 @@ export function NuevoPedidoScreen({ onCreated }: { onCreated: () => void }) {
       <h2>Nuevo pedido</h2>
 
       <div className="form">
-        {/* 19/12/2026: se ve de un vistazo si es para levantar en el local o para llevar. Sigue a la
-            direccion (vacia = mostrador), asi que no suma ningun toque. */}
-        <div className="pickup" role="group" aria-label="Entrega">
-          <button type="button" className={address.trim() ? "pickup-option" : "pickup-option on"} aria-pressed={!address.trim()} onClick={() => setAddress("")}>
-            <img src={import.meta.env.BASE_URL + "app-logo.png"} alt="" />
-            <span>
-              <b>Mostrador</b>
-              <small>Lo levanta acá</small>
-            </span>
-          </button>
-          <button type="button" className={address.trim() ? "pickup-option on" : "pickup-option"} aria-pressed={!!address.trim()} onClick={() => addressRef.current?.focus()}>
-            <i aria-hidden="true">🛵</i>
-            <span>
-              <b>Delivery</b>
-              <small>{address.trim() || "Escribí la dirección"}</small>
-            </span>
-          </button>
-        </div>
-
         <div className="client-row">
           {/* 18/11/2026: sin sugerencias ni nada precargado. Los clientes guardados
               se eligen solo en la lista de cuenta corriente (abajo). */}
           <input placeholder="Nuevo cliente" autoComplete="off" value={clientName} onChange={(event) => setClientName(event.target.value)} />
-          <input ref={addressRef} placeholder="Dirección" autoComplete="off" value={address} onChange={(event) => setAddress(event.target.value)} />
+          <input placeholder="Dirección" autoComplete="off" value={address} onChange={(event) => setAddress(event.target.value)} />
         </div>
+
+        <button
+          type="button"
+          className={counter && !address.trim() ? "counter-button on" : "counter-button"}
+          aria-pressed={counter && !address.trim()}
+          onClick={() => {
+            setCounter(!(counter && !address.trim()));
+            setAddress("");
+          }}
+        >
+          {counter && !address.trim() ? "✓ Mostrador" : "Mostrador"}
+        </button>
 
         <div className="seg">
           {((ACCOUNTS_ENABLED ? ["efectivo", "tarjeta", "transferencia", "cuenta"] : ["efectivo", "tarjeta", "transferencia"]) as Payment[]).map((value) => (
