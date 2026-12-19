@@ -1,3 +1,4 @@
+import type { AccountMove } from "./cruji.account";
 import type { Order } from "./cruji.types";
 
 // Ticket del cliente con el diseño de la dueña (19/11/2026): se dibuja en un
@@ -402,6 +403,181 @@ export async function renderClienteTicketPng(order: Order): Promise<string> {
   outCtx.drawImage(canvas, 0, 0);
   // 20/11/2026: blanco y negro puro. Los bordes grises del suavizado la termica
   // los imprimia como puntitos sueltos ("como sin tinta"); asi sale nitido.
+  const pixels = outCtx.getImageData(0, 0, out.width, out.height);
+  const data = pixels.data;
+  for (let i = 0; i < data.length; i += 4) {
+    const light = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+    const value = data[i + 3] < 128 || light > 170 ? 255 : 0;
+    data[i] = data[i + 1] = data[i + 2] = value;
+    data[i + 3] = 255;
+  }
+  outCtx.putImageData(pixels, 0, 0);
+  return out.toDataURL("image/png").split(",")[1];
+}
+
+// ---------------- Comprobante de pago de cuenta corriente (18/12/2026) ----------------
+// Cuando el cliente paga su cuenta sale este ticket con el logo: lo que debia (cada pedido con sus
+// productos), cuanto pago y como quedo. Mismo estilo que el ticket del pedido.
+export type PaymentReceipt = {
+  clientName: string;
+  at: number;
+  moves: AccountMove[]; // lo pendiente ANTES de este pago (ver cruji.account.ts)
+  debtBefore: number;
+  paid: number;
+  balanceAfter: number;
+};
+
+export async function renderPagoTicketPng(receipt: PaymentReceipt): Promise<string> {
+  const canvas = document.createElement("canvas");
+  canvas.width = WIDTH;
+  canvas.height = 3000;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("No se pudo dibujar el ticket.");
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, WIDTH, canvas.height);
+  ctx.fillStyle = "#000";
+  ctx.strokeStyle = "#000";
+  ctx.textBaseline = "alphabetic";
+  const center = WIDTH / 2;
+  const left = PAD;
+  const right = WIDTH - PAD;
+  let y = 14;
+  const text = (value: string, x: number, size: number, weight = 700, align: CanvasTextAlign = "left", italic = false, color = "#000") => {
+    ctx.font = `${italic ? "italic " : ""}${weight} ${size}px ${FONT}`;
+    ctx.textAlign = align;
+    ctx.fillStyle = color;
+    ctx.fillText(value, x, y);
+    ctx.fillStyle = "#000";
+  };
+  const rule = (thickness = 2) => ctx.fillRect(left, y, right - left, thickness);
+  const day = (iso: string) => new Date(iso).toLocaleDateString("es-UY", { day: "2-digit", month: "2-digit" });
+
+  // Logo y nombre
+  logoPromise ??= loadImage(import.meta.env.BASE_URL + "ticket-logo.png");
+  const logo = await logoPromise;
+  if (logo) {
+    const size = 260;
+    const height = (logo.height / logo.width) * size;
+    ctx.drawImage(logo, center - size / 2, y, size, height);
+    y += height + 6;
+  }
+  y += 44;
+  text(TICKET_BRAND.name2, center, 46, 900, "center");
+
+  // Franja negra con el titulo
+  y += 16;
+  ctx.fillRect(left + 8, y, right - left - 16, 54);
+  y += 37;
+  text("COMPROBANTE DE PAGO", center, 26, 900, "center", false, "#fff");
+  y += 31;
+
+  // Fecha, hora y cliente
+  const when = new Date(receipt.at);
+  const date = when.toLocaleDateString("es-UY", { day: "2-digit", month: "2-digit", year: "numeric" });
+  const time = when.toLocaleTimeString("es-UY", { hour: "2-digit", minute: "2-digit", hour12: false }) + " hs";
+  y += 6;
+  drawIcon(ctx, "calendar", left, y - 18, 22);
+  text(date, left + 30, 20, 700);
+  drawIcon(ctx, "clock", right - 120, y - 18, 22);
+  text(time, right, 20, 700, "right");
+  y += 18;
+  const boxTop = y;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(left, boxTop, right - left, 60, 12);
+  ctx.stroke();
+  y += 42;
+  drawIcon(ctx, "user", left + 14, y - 28, 32);
+  ctx.font = `900 30px ${FONT}`;
+  const labelWidth = ctx.measureText("Cliente: ").width;
+  text("Cliente:", left + 54, 30, 900);
+  text(receipt.clientName, left + 54 + labelWidth, 30, 700);
+  y = boxTop + 60 + 12;
+
+  // Lo que debia
+  rule();
+  y += 30;
+  text("LO QUE DEBÍA", center, 22, 900, "center");
+  for (const move of receipt.moves) {
+    if (move.kind === "pedido") {
+      y += 34;
+      text("Pedido del " + day(move.date), left + 4, 21, 800);
+      text(money(move.amount), right - 4, 21, 800, "right");
+      for (const line of move.order.lines.filter((item) => item.productId !== "envio" && item.productId !== "recargo" && item.productId !== "descuento")) {
+        ctx.font = `600 19px ${FONT}`;
+        for (const [index, row] of wrapText(ctx, line.name, right - left - 70).entries()) {
+          y += 26;
+          if (index === 0) text(line.qty + " ×", left + 14, 19, 600);
+          text(row, left + 56, 19, 600);
+        }
+      }
+    } else {
+      y += 32;
+      text("Pago del " + day(move.date), left + 4, 21, 700, "left", true);
+      text("- " + money(move.amount), right - 4, 21, 700, "right", true);
+    }
+  }
+  y += 18;
+  rule(1);
+  y += 34;
+  text("Total que debía", left + 4, 24, 800);
+  text(money(receipt.debtBefore), right - 4, 24, 800, "right");
+
+  // Pago, bien grande
+  y += 18;
+  rule(3);
+  y += 52;
+  text("PAGÓ", left + 4, 44, 900);
+  text(money(receipt.paid), right - 4, 44, 900, "right");
+  y += 16;
+  rule(3);
+  y += 44;
+  if (receipt.balanceAfter <= 0.005) {
+    ctx.font = `900 30px ${FONT}`;
+    const label = "QUEDÓ AL DÍA ✓";
+    const width = ctx.measureText(label).width;
+    ctx.fillRect(center - width / 2 - 14, y - 33, width + 28, 44);
+    text(label, center, 30, 900, "center", false, "#fff");
+  } else {
+    text("Le queda debiendo", left + 4, 28, 900);
+    text(money(receipt.balanceAfter), right - 4, 28, 900, "right");
+  }
+  y += 24;
+  rule();
+
+  // Cierre
+  y += 40;
+  text(TICKET_BRAND.thanks, center, 28, 900, "center", true);
+  y += 52;
+  ctx.font = `900 40px ${FONT}`;
+  const phoneW = ctx.measureText(TICKET_BRAND.phone).width;
+  drawIcon(ctx, "whatsapp", center - (phoneW + 52) / 2, y - 38, 44);
+  text(TICKET_BRAND.phone, center - (phoneW + 52) / 2 + 52, 40, 900);
+  y += 38;
+  ctx.font = `800 22px ${FONT}`;
+  const igW = ctx.measureText(TICKET_BRAND.instagram).width;
+  drawIcon(ctx, "instagram", center - (igW + 34) / 2, y - 21, 26);
+  text(TICKET_BRAND.instagram, center - (igW + 34) / 2 + 34, 22, 800);
+  y += 22;
+  ctx.setLineDash([8, 6]);
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(left, y);
+  ctx.lineTo(right, y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  y += 26;
+  text(TICKET_BRAND.ours[0], center, 16, 700, "center");
+  y += 22;
+  text(TICKET_BRAND.ours[1], center, 16, 700, "center");
+  y += 24;
+
+  const out = document.createElement("canvas");
+  out.width = WIDTH;
+  out.height = Math.ceil(y);
+  const outCtx = out.getContext("2d");
+  if (!outCtx) throw new Error("No se pudo dibujar el ticket.");
+  outCtx.drawImage(canvas, 0, 0);
   const pixels = outCtx.getImageData(0, 0, out.width, out.height);
   const data = pixels.data;
   for (let i = 0; i < data.length; i += 4) {

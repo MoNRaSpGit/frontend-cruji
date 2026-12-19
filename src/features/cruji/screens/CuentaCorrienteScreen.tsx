@@ -2,7 +2,8 @@ import { useState } from "react";
 import { PRINTING_ENABLED } from "../cruji.features";
 import { addClient, fetchClientOrders, registerPayment, useCruji, useServerData } from "../cruji.store";
 import { dateOf, money, timeOf } from "../cruji.format";
-import { printAccountStatement } from "../cruji.print";
+import { printAccountStatement, printPaymentReceipt } from "../cruji.print";
+import { showNotice } from "../../../shared/state/dialog";
 import { pendingMoves } from "../cruji.account";
 
 // Dia y hora en lenguaje de mostrador: "Lunes 08/12 · 17:05".
@@ -67,14 +68,32 @@ export function CuentaCorrienteScreen() {
     setPaying(true);
   }
 
-  function pay() {
+  const [savingPay, setSavingPay] = useState(false);
+
+  // Pago (18/12/2026): se guarda y, SOLO si el servidor lo confirmo, sale el comprobante con el logo
+  // (lo que debia, lo que pago y como quedo).
+  async function pay() {
     const value = Number(amount);
-    if (!selected) return;
+    if (!selected || savingPay) return;
     if (!value || value <= 0) return setPayError("Poné cuánto pagó.");
     if (value > selected.balance + 0.005) return setPayError("No puede pagar más de lo que debe (" + money(selected.balance) + ").");
-    registerPayment(selected.id, value);
+    const receipt = {
+      clientName: selected.name,
+      at: Date.now(),
+      moves: pendingMoves(selected.id, orders, selected.payments),
+      debtBefore: selected.balance,
+      paid: value,
+      balanceAfter: Math.max(0, selected.balance - value)
+    };
+    setSavingPay(true);
+    const ok = await registerPayment(selected.id, value);
+    setSavingPay(false);
+    if (!ok) return;
     setPaying(false);
     setAmount("");
+    if (PRINTING_ENABLED) {
+      printPaymentReceipt(receipt).catch((error) => void showNotice((error instanceof Error ? error.message : "No se pudo imprimir.") + " El pago quedó guardado."));
+    }
   }
 
   return (
@@ -176,13 +195,13 @@ export function CuentaCorrienteScreen() {
                         setPayError("");
                       }}
                       onKeyDown={(event) => {
-                        if (event.key === "Enter") pay();
+                        if (event.key === "Enter") void pay();
                       }}
                     />
                     {payError && <p className="error">{payError}</p>}
                     <div className="modal-actions">
-                      <button type="button" className="btn primary" onClick={pay}>
-                        Confirmar pago
+                      <button type="button" className="btn primary" disabled={savingPay} onClick={() => void pay()}>
+                        {savingPay ? "Guardando…" : "Confirmar pago"}
                       </button>
                       <button type="button" className="btn" onClick={() => setPaying(false)}>
                         Cancelar

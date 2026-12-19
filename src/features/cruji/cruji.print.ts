@@ -2,7 +2,7 @@ import qz from "qz-tray";
 import { API_BASE_URL } from "../../shared/config/api";
 import { pendingMoves } from "./cruji.account";
 import type { AccountClient, Order, OrderLine } from "./cruji.types";
-import { renderClienteTicketPng } from "./cruji.ticketImage";
+import { renderClienteTicketPng, renderPagoTicketPng, type PaymentReceipt } from "./cruji.ticketImage";
 import { getCrujiState } from "./cruji.store";
 
 // Comanda con "CON ..." (20/11/2026): para un renglon con algun "SIN" devuelve
@@ -533,6 +533,45 @@ export async function printRegisterClosing(closing: RegisterClosing): Promise<st
   const config = qz.configs.create(printer, { encoding: "CP437" });
   try {
     await qz.print(config, buildCierreCajaEscPos(closing).map(plainText));
+  } catch (error) {
+    throw new Error(`No se pudo imprimir en "${printer}". ${error instanceof Error ? error.message : ""}`.trim());
+  }
+  return printer;
+}
+
+// ---------------- Comprobante de pago de cuenta corriente (18/12/2026) ----------------
+export async function printPaymentReceipt(receipt: PaymentReceipt): Promise<string> {
+  await ensureQzConnected();
+  let printer = getPrinterName();
+  if (!printer) {
+    try {
+      printer = await qz.printers.getDefault();
+    } catch {
+      printer = null;
+    }
+  }
+  if (!printer) throw new Error("No hay impresora elegida. Tocá \"🖨 Impresora\" arriba y elegila.");
+  const config = qz.configs.create(printer, { encoding: "CP437" });
+  try {
+    try {
+      const png = await renderPagoTicketPng(receipt);
+      await qz.print(config, [INIT, { type: "raw", format: "image", flavor: "base64", data: png, options: { language: "ESCPOS", dotDensity: "double" } }, CUT]);
+    } catch {
+      // La impresora no acepta imagen: comprobante en texto.
+      const out: string[] = [INIT, CENTER, BOLD_ON + SIZE_DOUBLE + LOCAL_INFO.name + "\n" + SIZE_NORMAL + "COMPROBANTE DE PAGO\n" + BOLD_OFF, LEFT, dash()];
+      const when = new Date(receipt.at).toISOString();
+      out.push(pad("Fecha: " + dateText(when), "Hora: " + timeText(when)));
+      out.push(BOLD_ON + "Cliente: " + receipt.clientName + "\n" + BOLD_OFF, dash());
+      for (const move of receipt.moves) {
+        if (move.kind === "pedido") out.push(pad("Pedido " + dateText(move.date), moneyText(move.amount)));
+        else out.push(pad("Pago " + dateText(move.date), "- " + moneyText(move.amount)));
+      }
+      out.push(dash(), pad("Total que debia", moneyText(receipt.debtBefore)));
+      out.push(BOLD_ON + SIZE_DOUBLE + pad("PAGO", moneyText(receipt.paid), WIDTH / 2) + SIZE_NORMAL + BOLD_OFF);
+      out.push(receipt.balanceAfter <= 0.005 ? BOLD_ON + "QUEDO AL DIA\n" + BOLD_OFF : pad("Le queda debiendo", moneyText(receipt.balanceAfter)));
+      out.push(dash(), CENTER, FOOTER_TEXT + "\n", CUT);
+      await qz.print(config, out.map(plainText));
+    }
   } catch (error) {
     throw new Error(`No se pudo imprimir en "${printer}". ${error instanceof Error ? error.message : ""}`.trim());
   }

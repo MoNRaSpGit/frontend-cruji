@@ -281,9 +281,10 @@ export function addClient(name: string, phone: string, address: string) {
   void write("/cruji/clients", "POST", { name, phone, address });
 }
 
-export function registerPayment(clientId: number, amount: number) {
+// Devuelve true solo si el servidor guardo el pago (recien ahi se imprime el comprobante).
+export async function registerPayment(clientId: number, amount: number): Promise<boolean> {
   trackActivity("accion", "Pago registrado en cuenta corriente ($" + Math.round(amount) + ")");
-  void write("/cruji/clients/" + clientId + "/payments", "POST", { amount });
+  return (await write("/cruji/clients/" + clientId + "/payments", "POST", { amount })) !== null;
 }
 
 // ---------------- Productos y categorias ----------------
