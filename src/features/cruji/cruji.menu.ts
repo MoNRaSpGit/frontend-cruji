@@ -40,7 +40,7 @@ export function pizzaExtrasFor(product: { category: string; name: string }): Piz
 
 // Salsas de los combos (11/12/2026): se marcan 0, 1 o más; sin costo.
 export const COMBO_SAUCES = ["Salsa de ajo", "Salsa búfalo", "Salsa de mostaza"] as const;
-// 17/12/2026: el producto ya trae su salsa (no se marca aca); TODA salsa que se marca es extra y suma $40. OJO: la web (frontend-cruji-menu) y el servidor para pedidos web todavia cuentan 1 incluida.
+// 17/12/2026: el producto ya trae su salsa (no se marca aca); TODA salsa que se marca es extra y suma $40. La web (frontend-cruji-menu) y el servidor usan la misma regla (19/12/2026).
 export const INCLUDED_SAUCES = 0; // 17/12/2026: la salsa que ya trae el producto no se elige; cada salsa que se suma es extra
 export const EXTRA_SAUCE_PRICE = 40;
 export function extraSaucesCost(count: number): number {
