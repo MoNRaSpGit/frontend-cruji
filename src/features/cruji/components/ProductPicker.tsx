@@ -430,6 +430,7 @@ export function ProductPicker({ lines, onChange, searchOnly = false }: Props) {
               <button
                 type="button"
                 className="btn primary"
+                data-enter-accept
                 onClick={() => {
                   // Opcion elegida distinta de la primera: va "con X" (y SIN la primera).
                   const swaps = (extrasFor.ingredients ?? [])

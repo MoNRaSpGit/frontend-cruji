@@ -83,7 +83,7 @@ export function PrintModal({ order, autoPrint, onClose }: Props) {
           <button type="button" className="btn primary" disabled={busy} onClick={() => void run()}>
             {result || error ? "Imprimir de nuevo" : "Imprimir"}
           </button>
-          <button type="button" className="btn" onClick={onClose}>
+          <button type="button" className="btn" data-enter-accept={result ? true : undefined} onClick={onClose}>
             Cerrar
           </button>
         </div>

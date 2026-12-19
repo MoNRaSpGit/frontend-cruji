@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ProductPicker } from "../components/ProductPicker";
 import { PrintModal } from "../components/PrintModal";
 import { createOrder, startRegister, useCruji } from "../cruji.store";
@@ -110,6 +110,37 @@ export function NuevoPedidoScreen({ onCreated }: { onCreated: () => void }) {
     setCreated(null);
     onCreated();
   }
+
+  // Enter = aceptar (19/12/2026, pedido explicito): ingresa el pedido sin bajar hasta el boton.
+  // Pide al menos un producto y la direccion (o "Mostrador"), para no cargar uno sin querer.
+  // Con la ventana de un producto abierta, Enter lo agrega. Shift+Enter en la nota = renglon nuevo.
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+      const target = event.target as HTMLElement;
+      // La nota de un renglon tiene su propio Enter; las listas tambien.
+      if (target.classList?.contains("cart-note-input") || target.tagName === "SELECT") return;
+      const modal = document.querySelector(".modal-backdrop");
+      if (modal) {
+        const accept = modal.querySelector<HTMLButtonElement>("[data-enter-accept]");
+        if (accept) {
+          event.preventDefault();
+          event.stopPropagation();
+          if (!event.repeat) accept.click();
+        } else if (!modal.contains(target)) {
+          event.preventDefault(); // que no vuelva a tocar el boton que quedo atras
+        }
+        return;
+      }
+      event.preventDefault();
+      if (event.repeat || saving) return;
+      if (lines.length === 0) return setError("Agregá al menos un producto.");
+      if (!address.trim() && !counter) return setError("Para confirmar con Enter poné la dirección o tocá Mostrador.");
+      void submit();
+    }
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  });
 
   return (
     <section className="new-order">
