@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { money } from "../cruji.format";
+import { PROFIT_LOCK_ENABLED } from "../cruji.features";
 
 // Ganancia con candado (17/12/2026): oculta hasta que se hace doble clic y se pone la clave.
 // Vuelve a ocultarse al salir de Pedidos o recargar. Es un candado "de mostrador" (la clave
@@ -21,6 +22,16 @@ export function ProfitStat({ profit }: { profit: number }) {
       setWrong(true);
     }
     setDraft("");
+  }
+
+  if (!PROFIT_LOCK_ENABLED) {
+    return (
+      <div className="stat">
+        <span>Ganancia</span>
+        <b className="ok">{money(profit)}</b>
+        <small>según lo que gana cada producto</small>
+      </div>
+    );
   }
 
   if (unlocked) {

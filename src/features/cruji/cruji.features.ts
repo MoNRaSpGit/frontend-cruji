@@ -22,3 +22,7 @@ export const DELIVERY_ENABLED = true;
 // Costo adicional (18/12/2026, pedido explicito): OCULTO. El boton "+ Costo adicional" del pedido no se
 // muestra. No se borro nada: para volver a mostrarlo, poner true.
 export const EXTRA_COST_ENABLED = false;
+
+// Candado de la ganancia (19/12/2026, pedido explicito): APAGADO, la ganancia se ve directo en Pedidos.
+// Para volver a pedir doble clic y clave, poner true.
+export const PROFIT_LOCK_ENABLED = false;
