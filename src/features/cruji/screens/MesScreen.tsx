@@ -4,6 +4,7 @@ import { SalesLineChart } from "../components/SalesLineChart";
 import { fetchMonth, useCruji, useServerData } from "../cruji.store";
 import { businessDate, money, timeOf } from "../cruji.format";
 import { DISCOUNT_PRODUCT_ID, isSpecialLine, localTotal, SURCHARGE_PRODUCT_ID } from "../cruji.menu";
+import { profitOf } from "../cruji.profit";
 import type { Courier, CrujiState, Order, Payment } from "../cruji.types";
 
 // Igual que el "Mes" de Joker: selector de mes, total y ganancia, semanas
@@ -14,27 +15,26 @@ const WEEKDAYS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes
 
 // Total por dia: todos los pedidos menos anulados (02/12/2026; antes solo entregados). 18/11/2026: se sacaron los
 // meses de ejemplo). La app trae los pedidos desde el 1ro del mes pasado.
-function dayTotals(year: number, month: number, orders: Order[], now: Date, field: "total" | "profit" = "total"): number[] {
+function dayTotals(year: number, month: number, orders: Order[], now: Date): number[] {
   const days = new Date(year, month + 1, 0).getDate();
   const totals = Array(days).fill(0) as number[];
   void now;
   for (const order of orders) {
     const created = businessDate(order.createdAt);
     if (isSale(order) && created.getFullYear() === year && created.getMonth() === month)
-      // 19/11/2026: ganancia real = venta - costo de los productos (no un %).
-      totals[created.getDate() - 1] += field === "total" ? localTotal(order) : localTotal(order) - (order.cost ?? 0);
+      totals[created.getDate() - 1] += localTotal(order);
   }
   return totals;
 }
 
 // Totales por dia del mes (18/12/2026): vienen sumados del servidor (dailyTotals, 6 meses) asi la app
 // no tiene que bajar todos los pedidos viejos. Con un servidor viejo (sin dailyTotals) se suman los pedidos.
-function monthValues(year: number, month: number, orders: Order[], now: Date, field: "total" | "profit", daily: CrujiState["dailyTotals"]) {
-  if (!daily) return dayTotals(year, month, orders, now, field);
+function monthValues(year: number, month: number, orders: Order[], now: Date, daily: CrujiState["dailyTotals"]) {
+  if (!daily) return dayTotals(year, month, orders, now);
   const days = new Date(year, month + 1, 0).getDate();
   return Array.from({ length: days }, (_, index) => {
     const key = year + "-" + String(month + 1).padStart(2, "0") + "-" + String(index + 1).padStart(2, "0");
-    return daily[key]?.[field] ?? 0;
+    return daily[key]?.total ?? 0;
   });
 }
 
@@ -88,8 +88,8 @@ export function MesScreen() {
   const orders = monthData?.orders ?? [];
   const dailyTotals = monthData?.dailyTotals;
 
-  const totals = monthValues(year, month, orders, now, "total", dailyTotals);
-  const profits = monthValues(year, month, orders, now, "profit", dailyTotals);
+  const totals = monthValues(year, month, orders, now, dailyTotals);
+  const profits = totals.map(profitOf);
   const monthTotal = totals.reduce((sum, value) => sum + value, 0);
   const monthProfit = profits.reduce((sum, value) => sum + value, 0);
 
@@ -108,7 +108,7 @@ export function MesScreen() {
 
   const history = Array.from({ length: 6 }, (_, index) => {
     const date = new Date(now.getFullYear(), now.getMonth() - (5 - index), 1);
-    const total = monthValues(date.getFullYear(), date.getMonth(), orders, now, "total", dailyTotals).reduce((sum, value) => sum + value, 0);
+    const total = monthValues(date.getFullYear(), date.getMonth(), orders, now, dailyTotals).reduce((sum, value) => sum + value, 0);
     return { key: date.getFullYear() + "-" + date.getMonth(), label: MONTH_SHORT[date.getMonth()], total, highlight: index === 5 };
   });
 
@@ -254,7 +254,7 @@ export function MesScreen() {
         <h3>Ventas por mes</h3>
         <SalesLineChart points={history} ariaLabel="Ventas por mes" />
       </div>
-      <p className="hint">Ganancia según lo que gana cada producto vendido.</p>
+      <p className="hint">Ganancia: 30% de las ventas.</p>
     </section>
   );
 }
