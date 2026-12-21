@@ -1,6 +1,8 @@
 import { EXTRA_COST_ENABLED } from "../cruji.features";
 import { useState } from "react";
 import { LineText } from "./LineText";
+import { SauceEditModal } from "./SauceEditModal";
+import { withSauces } from "../cruji.sauces";
 import { canReinforce, EXTRA_SAUCE_PRICE, extraSaucesCost, pizzaExtrasFor, REINFORCED_LABEL, REINFORCED_PRICE, saucesFor } from "../cruji.menu";
 import { money } from "../cruji.format";
 import { categoriesOf, productsOf, useCruji } from "../cruji.store";
@@ -161,6 +163,21 @@ export function ProductPicker({ lines, onChange, searchOnly = false }: Props) {
     setNoteFor(null);
   }
 
+  // Salsas de un renglon ya cargado (22/12/2026): se cambian sin borrar y volver a cargar el combo.
+  const [saucesIndex, setSaucesIndex] = useState<number | null>(null);
+  function saveSauces(index: number, counts: Record<string, number>, onlyOne: boolean) {
+    const line = lines[index];
+    if (!line) return;
+    const updated = withSauces({ ...line, qty: onlyOne ? 1 : line.qty }, counts);
+    const rest = onlyOne ? lines.map((item, i) => (i === index ? { ...item, qty: item.qty - 1 } : item)) : lines.filter((_, i) => i !== index);
+    // Si ya hay un renglon igual (mismo nombre y nota), se suma a ese.
+    const twin = rest.findIndex((item) => item.name === updated.name && (item.note ?? "") === (updated.note ?? ""));
+    if (twin >= 0) onChange(rest.map((item, i) => (i === twin ? { ...item, qty: item.qty + updated.qty } : item)));
+    else onChange(onlyOne ? [...rest.slice(0, index + 1), updated, ...rest.slice(index + 1)] : [...rest.slice(0, index), updated, ...rest.slice(index)]);
+    setSaucesIndex(null);
+  }
+  const sauceProduct = saucesIndex !== null && lines[saucesIndex] ? MENU.find((item) => item.id === lines[saucesIndex].productId) : undefined;
+
   const total = lines.reduce((sum, line) => sum + line.price * line.qty, 0);
 
   return (
@@ -266,6 +283,12 @@ export function ProductPicker({ lines, onChange, searchOnly = false }: Props) {
                   ✎ nota
                 </button>
               )}
+              {/* Salsas (22/12/2026): solo los combos. */}
+              {MENU.some((item) => item.id === line.productId && saucesFor(item).length > 0) && (
+                <button type="button" className="cart-note" onClick={() => setSaucesIndex(index)}>
+                  🧂 salsas
+                </button>
+              )}
             </span>
             <div className="stepper">
               <button type="button" onClick={() => setQty(index, line.qty - 1)} aria-label="Menos">
@@ -310,6 +333,10 @@ export function ProductPicker({ lines, onChange, searchOnly = false }: Props) {
           <b>{money(total)}</b>
         </div>
       </div>
+
+      {saucesIndex !== null && sauceProduct && lines[saucesIndex] && (
+        <SauceEditModal line={lines[saucesIndex]} category={sauceProduct.category} onSave={(counts, onlyOne) => saveSauces(saucesIndex, counts, onlyOne)} onCancel={() => setSaucesIndex(null)} />
+      )}
 
       {extrasFor && (
         <div className="modal-backdrop" onClick={() => setExtrasFor(null)}>
