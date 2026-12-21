@@ -54,7 +54,7 @@ export function comandaDetail(line: OrderLine): { con: string[]; added: string[]
 export const LOCAL_INFO = {
   name: "CRUJI RESTAURANTE",
   address: "", // ej: "Av. Italia 1234"
-  phone: "" // ej: "099 123 456"
+  phone: "094 014 343"
 };
 export const FOOTER_TEXT = "Uso interno · Sistema Logic Lab · 092 945 696";
 

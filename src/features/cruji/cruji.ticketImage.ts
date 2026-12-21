@@ -5,7 +5,7 @@ import type { Order } from "./cruji.types";
 // canvas (logo, franja negra, iconos, recuadro del cliente) y se manda a la
 // termica como imagen por QZ Tray. Ancho 576 puntos = papel de 80 mm.
 export const TICKET_BRAND = {
-  phone: "092 000 000",
+  phone: "094 014 343",
   name1: "",
   name2: "CRUJI POLLO",
   band: ["POLLO CRUJIENTE", "COMBOS"],
