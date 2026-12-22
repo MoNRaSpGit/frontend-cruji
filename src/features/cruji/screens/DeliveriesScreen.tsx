@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { DAY_CUTOFF_HOUR, money } from "../cruji.format";
 import { localTotal } from "../cruji.menu";
+import { shippingOf, summarizeShipping } from "../cruji.shipping";
 import { askConfirm, showNotice } from "../../../shared/state/dialog";
 import { markDelivered, renameCourier, useCruji } from "../cruji.store";
 import { setCourierActive, setCourierChange, useCourierDuty } from "../cruji.duty";
@@ -17,6 +18,8 @@ import type { Courier, Order } from "../cruji.types";
 // - Sus pedidos: los que le mandaron y todavia no finalizo (en camino o entregados hoy).
 // - "Tiene que devolver" = caja inicial + efectivo cobrado de sus pedidos. El envio es plata del
 //   repartidor (localTotal lo descuenta); los pedidos con POS/transferencia/cuenta no traen plata.
+// - Envios (22/12/2026): el costo de envio es SIEMPRE del repartidor. Se muestra aparte (cuantos envios, de cuanto
+//   y el total que le corresponde) y no cambia lo que tiene que devolver (localTotal ya lo descuenta).
 // - "Finalizar": marca entregado lo que siga en camino, imprime el ticket de cierre, lo anota en el
 //   historial de hoy y desactiva al delivery (caja inicial vuelve a $0).
 // El historial y los pedidos ya rendidos se guardan en este equipo (localStorage).
@@ -33,7 +36,7 @@ type TripRecord = {
   at: number; // cuando toco "Volvió"
   change: number; // caja inicial del delivery
   cash: number; // efectivo cobrado de sus pedidos
-  orders: { id: string; number: number; name: string; total: number; payment: Order["payment"] }[];
+  orders: { id: string; number: number; name: string; total: number; payment: Order["payment"]; shipping?: number }[];
 };
 
 function readSettled(courierId: number): string[] {
@@ -97,7 +100,7 @@ export function closingOf(record: TripRecord): CourierClosing {
     at: record.at,
     initialCash: record.change,
     cash: record.cash,
-    orders: record.orders.map((order) => ({ number: order.number, name: order.name, total: order.total, payment: order.payment }))
+    orders: record.orders.map((order) => ({ number: order.number, name: order.name, total: order.total, payment: order.payment, shipping: order.shipping ?? 0 }))
   };
 }
 
@@ -110,6 +113,7 @@ function CourierCard({ courier, orders, onChanged }: { courier: Courier; orders:
   const [changeDraft, setChangeDraft] = useState<string | null>(null);
   const trip = tripOf(courier.id, orders);
   const cash = trip.reduce((sum, order) => sum + cashOf(order), 0);
+  const shippingInfo = summarizeShipping(trip.map((order) => ({ shipping: shippingOf(order), cash: order.payment === "efectivo" })));
   const onTheRoad = trip.some((order) => order.status === "en_camino");
 
   async function saveName() {
@@ -148,7 +152,7 @@ function CourierCard({ courier, orders, onChanged }: { courier: Courier; orders:
       at: Date.now(),
       change,
       cash,
-      orders: trip.map((order) => ({ id: order.id, number: order.number, name: order.clientName || order.address || "Delivery", total: localTotal(order), payment: order.payment }))
+      orders: trip.map((order) => ({ id: order.id, number: order.number, name: order.clientName || order.address || "Delivery", total: localTotal(order), payment: order.payment, shipping: shippingOf(order) }))
     };
     writeValue(HISTORY_KEY, JSON.stringify([...readHistory(), record].slice(-300)));
     road.forEach((order) => markDelivered(order.id));
@@ -219,6 +223,7 @@ function CourierCard({ courier, orders, onChanged }: { courier: Courier; orders:
                   </span>
                   <span className="deliv-amount">
                     {money(localTotal(order))}
+                    {shippingOf(order) > 0 && <small className="deliv-tag other">envío {money(shippingOf(order))}</small>}
                     <small className={order.payment === "efectivo" ? "deliv-tag cash" : "deliv-tag other"}>{PAYMENT_LABEL[order.payment]}</small>
                   </span>
                 </li>
@@ -234,6 +239,18 @@ function CourierCard({ courier, orders, onChanged }: { courier: Courier; orders:
               Tiene que devolver <strong>{money(change + cash)}</strong>
             </span>
           </div>
+
+          {shippingInfo.count > 0 && (
+            <div className="deliv-calc deliv-ship">
+              <span>
+                🛵 Envíos (son del delivery): <b>{shippingInfo.groups.map((group) => group.count + " × " + money(group.price)).join(" + ")}</b>
+              </span>
+              <span className="deliv-bring">
+                Le corresponde por envíos <strong>{money(shippingInfo.amount)}</strong>
+              </span>
+              {shippingInfo.notInHand > 0 && <span className="hint">De eso, {money(shippingInfo.notInHand)} no lo cobró en mano (POS, transferencia o cuenta): se le paga aparte.</span>}
+            </div>
+          )}
 
           <button type="button" className="btn primary" disabled={trip.length === 0 && change === 0} onClick={() => void finishTrip()}>
             Finalizar

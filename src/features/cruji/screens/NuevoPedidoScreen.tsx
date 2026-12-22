@@ -4,10 +4,13 @@ import { PrintModal } from "../components/PrintModal";
 import { createOrder, startRegister, useCruji } from "../cruji.store";
 import { ACCOUNTS_ENABLED, PRINTING_ENABLED, SIMPLE_MODE } from "../cruji.features";
 import type { Order, OrderLine, Payment } from "../cruji.types";
-import { surchargeLine, type CardType } from "../cruji.menu";
+import { SHIPPING_PRODUCT_ID, surchargeLine, type CardType } from "../cruji.menu";
 import { getDefaultCopies, setDefaultCopies, type Copies } from "../cruji.print";
 import { clearResumeRequest, pauseOrder, takePausedOrder, useResumeRequest } from "../cruji.paused";
 import { showNotice } from "../../../shared/state/dialog";
+
+// Opciones del costo de envio que se preguntan al ingresar un delivery (22/12/2026).
+const SHIPPING_CHOICES = [0, 30, 60] as const;
 
 // La caja ingresa el pedido que llega por WhatsApp o en el mostrador.
 export function NuevoPedidoScreen({ onCreated }: { onCreated: () => void }) {
@@ -23,6 +26,9 @@ export function NuevoPedidoScreen({ onCreated }: { onCreated: () => void }) {
   const [note, setNote] = useState("");
   const [lines, setLines] = useState<OrderLine[]>([]);
   const [finalizing, setFinalizing] = useState(false);
+  // Costo de envio (22/12/2026, pedido explicito): se pregunta antes de guardar e imprimir cuando el pedido
+  // es delivery (tiene direccion). Por defecto $0; el envio es siempre del repartidor.
+  const [shipping, setShipping] = useState<number>(0);
   const [copies, setCopies] = useState<Copies>(getDefaultCopies);
   const [error, setError] = useState("");
   const [created, setCreated] = useState<Order | null>(null);
@@ -131,12 +137,14 @@ export function NuevoPedidoScreen({ onCreated }: { onCreated: () => void }) {
     setError("");
     // 20/11/2026: ultima pregunta antes de guardar: costo de envio (por defecto
     // sin envio) y cuantos tickets. Recien ahi se guarda e imprime.
-    // Modo simple (17/12/2026): "Ingresar pedido" guarda e imprime ticket + comanda de una, sin preguntar.
-    if (SIMPLE_MODE) {
-      setDefaultCopies(2);
+    // Modo simple (17/12/2026): "Ingresar pedido" guarda e imprime ticket + comanda de una, sin preguntar
+    // (siempre 2 copias). Si es delivery (hay direccion), antes pregunta el costo de envio (22/12/2026).
+    if (SIMPLE_MODE) setDefaultCopies(2);
+    if (SIMPLE_MODE && !address.trim()) {
       await finalize();
       return;
     }
+    setShipping(0);
     setCopies(getDefaultCopies());
     setFinalizing(true);
   }
@@ -148,8 +156,11 @@ export function NuevoPedidoScreen({ onCreated }: { onCreated: () => void }) {
   async function finalize() {
     if (saving) return;
     setSaving(true);
+    // Envio: solo delivery y solo si no es $0. Va como renglon aparte (el ticket lo muestra arriba del total).
+    const shippingValue = address.trim() ? shipping : 0;
     const extraLines = [
-      ...(surcharge && surcharge.price > 0 ? [surcharge] : [])
+      ...(surcharge && surcharge.price > 0 ? [surcharge] : []),
+      ...(shippingValue > 0 ? [{ productId: SHIPPING_PRODUCT_ID, name: "Costo de envío", price: shippingValue, qty: 1, extras: [], removed: [] }] : [])
     ];
     const order = await createOrder({
       channel: "mostrador",
@@ -169,6 +180,7 @@ export function NuevoPedidoScreen({ onCreated }: { onCreated: () => void }) {
     // Si no se pudo guardar, el formulario queda como estaba para reintentar.
     if (!order) return;
     setFinalizing(false);
+    setShipping(0);
     if (!SIMPLE_MODE) setDefaultCopies(copies);
     // Sin impresion (PRINTING_ENABLED=false): solo guarda y pasa a la lista de pedidos.
     if (PRINTING_ENABLED) setCreated(order);
@@ -333,12 +345,24 @@ export function NuevoPedidoScreen({ onCreated }: { onCreated: () => void }) {
         </div>
       )}
 
-      {/* Ultima pregunta (20/11/2026): envio y tickets; recien ahi se guarda. */}
+      {/* Ultima pregunta (20/11/2026): envio y tickets; recien ahi se guarda. 22/12/2026: el envio (0, 30 o 60) se pregunta en delivery. */}
       {finalizing && (
         <div className="modal-backdrop" onClick={() => !saving && setFinalizing(false)}>
           <div className="modal" onClick={(event) => event.stopPropagation()}>
-            <h2>Terminar pedido</h2>
-            {PRINTING_ENABLED && (
+            <h2>{address.trim() ? "Costo de envío" : "Terminar pedido"}</h2>
+            {address.trim() && (
+              <>
+                <p className="hint">🛵 ¿Cuánto se le cobra de envío? Es para el delivery.</p>
+                <div className="seg">
+                  {SHIPPING_CHOICES.map((value) => (
+                    <button key={value} type="button" className={shipping === value ? "on" : ""} onClick={() => setShipping(value)} disabled={saving}>
+                      {value === 0 ? "Sin envío" : "$ " + value}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            {PRINTING_ENABLED && !SIMPLE_MODE && (
               <>
                 <p className="hint">🖨 ¿Cuántos tickets?</p>
                 <div className="seg">
@@ -351,11 +375,11 @@ export function NuevoPedidoScreen({ onCreated }: { onCreated: () => void }) {
               </>
             )}
             <p className="finalize-total">
-              Total <b>$ {Math.round(productsSubtotal + (surcharge?.price ?? 0)).toLocaleString("es-UY")}</b>
+              Total <b>$ {Math.round(productsSubtotal + (surcharge?.price ?? 0) + (address.trim() ? shipping : 0)).toLocaleString("es-UY")}</b>
             </p>
             <div className="modal-actions">
-              <button type="button" className="btn primary" disabled={saving} onClick={() => void finalize()}>
-                {saving ? "Guardando…" : PRINTING_ENABLED ? "Guardar e imprimir" : "Guardar"}
+              <button type="button" className="btn primary" data-enter-accept disabled={saving} onClick={() => void finalize()}>
+                {saving ? "Guardando…" : SIMPLE_MODE ? "Aceptar" : PRINTING_ENABLED ? "Guardar e imprimir" : "Guardar"}
               </button>
               <button type="button" className="btn" disabled={saving} onClick={() => setFinalizing(false)}>
                 Volver

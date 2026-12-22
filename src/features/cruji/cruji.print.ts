@@ -2,6 +2,7 @@ import qz from "qz-tray";
 import { API_BASE_URL } from "../../shared/config/api";
 import { pendingMoves } from "./cruji.account";
 import { REINFORCED_LABEL } from "./cruji.menu";
+import { summarizeShipping } from "./cruji.shipping";
 import type { AccountClient, Order, OrderLine } from "./cruji.types";
 import { renderClienteTicketPng, renderPagoTicketPng, type PaymentReceipt } from "./cruji.ticketImage";
 import { getCrujiState } from "./cruji.store";
@@ -399,7 +400,7 @@ export type CourierClosing = {
   at: number; // cuando se finalizo
   initialCash: number; // caja inicial del delivery
   cash: number; // efectivo cobrado de sus pedidos
-  orders: { number: number; name: string; total: number; payment: Order["payment"] }[];
+  orders: { number: number; name: string; total: number; payment: Order["payment"]; shipping?: number }[];
 };
 
 export function buildCierreDeliveryEscPos(closing: CourierClosing): string[] {
@@ -421,6 +422,15 @@ export function buildCierreDeliveryEscPos(closing: CourierClosing): string[] {
   out.push(dash());
   out.push(BOLD_ON + SIZE_DOUBLE + pad("DEVOLVER", moneyText(closing.initialCash + closing.cash), WIDTH / 2) + SIZE_NORMAL + BOLD_OFF);
   out.push("(caja inicial + efectivo de los pedidos)\n");
+  // Envios (22/12/2026): siempre son del delivery. Se detallan aparte; no cambian lo que devuelve.
+  const ship = summarizeShipping(closing.orders.map((order) => ({ shipping: order.shipping ?? 0, cash: order.payment === "efectivo" })));
+  if (ship.count > 0) {
+    out.push(dash());
+    out.push(BOLD_ON + "ENVIOS (son del delivery)\n" + BOLD_OFF);
+    for (const group of ship.groups) out.push(pad(group.count + " x " + moneyText(group.price), moneyText(group.count * group.price)));
+    out.push(BOLD_ON + pad("LE CORRESPONDE", moneyText(ship.amount)) + BOLD_OFF);
+    if (ship.notInHand > 0) out.push("(" + moneyText(ship.notInHand) + " no los cobro en mano: se le pagan aparte)\n");
+  }
   out.push(dash(), CENTER, FOOTER_TEXT + "\n", CUT);
   return out;
 }
