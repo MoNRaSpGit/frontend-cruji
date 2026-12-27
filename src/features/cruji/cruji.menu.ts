@@ -58,6 +58,15 @@ export function canReinforce(product: { category: string }): boolean {
   return product.category !== "Bebidas";
 }
 
+// "Con papas" (27/12/2026, pedido del cliente): opcion de los Sándwiches. Por defecto NO lleva papas;
+// si las piden suma $60. El nombre del agregado es "Papas" para que el renglon diga "con papas".
+// OJO: la web (frontend-cruji-menu) y el servidor (pedidos web) usan el mismo valor.
+export const FRIES_PRICE = 60;
+export const FRIES_LABEL = "Papas";
+export function canFries(product: { category: string }): boolean {
+  return product.category === "Sándwiches";
+}
+
 // Costo de envio (20/11/2026): opciones fijas. Va como renglon del pedido con
 // este productId (no es un producto del menu: costo 0, no sale en la comanda).
 export const SHIPPING_OPTIONS = [0, 25, 30, 40, 60] as const; // 19/12/2026: el de $50 pasa a $60
