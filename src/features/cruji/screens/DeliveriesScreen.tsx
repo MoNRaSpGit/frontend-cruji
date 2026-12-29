@@ -2,6 +2,7 @@ import { useState } from "react";
 import { DAY_CUTOFF_HOUR, money } from "../cruji.format";
 import { localTotal } from "../cruji.menu";
 import { shippingOf, summarizeShipping } from "../cruji.shipping";
+import { trackActivity } from "../../../shared/state/activityLog";
 import { askConfirm, showNotice } from "../../../shared/state/dialog";
 import { markDelivered, renameCourier, useCruji } from "../cruji.store";
 import { setCourierActive, setCourierChange, useCourierDuty } from "../cruji.duty";
@@ -133,12 +134,14 @@ function CourierCard({ courier, orders, onChanged }: { courier: Courier; orders:
     }
     if (active) setCourierChange(courier.id, 0);
     setCourierActive(courier.id, !active);
+    trackActivity("accion", "Delivery " + courier.name + (active ? " desactivado" : " activado"));
   }
 
   function saveChange(text: string) {
     const value = Number(text.replace(/[^\d]/g, ""));
     setChangeDraft(null);
     setCourierChange(courier.id, Number.isFinite(value) ? value : 0);
+    trackActivity("accion", "Caja inicial de " + courier.name + ": " + money(Number.isFinite(value) ? value : 0));
   }
 
   async function finishTrip() {
@@ -159,6 +162,7 @@ function CourierCard({ courier, orders, onChanged }: { courier: Courier; orders:
     writeValue(SETTLED_KEY + courier.id, JSON.stringify([...readSettled(courier.id), ...trip.map((order) => order.id)].slice(-300)));
     setCourierChange(courier.id, 0);
     setCourierActive(courier.id, false);
+    trackActivity("accion", "Delivery " + courier.name + " finalizado: " + trip.length + " pedidos, caja inicial " + money(change) + ", efectivo " + money(cash) + ", devuelve " + money(change + cash));
     onChanged();
     // El ticket de cierre sale al finalizar; si la impresora falla, igual queda finalizado y se puede reimprimir del historial.
     if (PRINTING_ENABLED) {
