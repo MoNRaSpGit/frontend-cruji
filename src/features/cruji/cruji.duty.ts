@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { businessDate } from "./cruji.format";
+import { onRemoteApplied } from "./cruji.sync";
 
 // Repartidores "activos hoy" y la caja inicial que se le dio a cada uno (18/12/2026, pedido explicito):
 // en la pestaña Deliveries se activa a los que vinieron a trabajar; solo esos se ofrecen al mandar
@@ -45,6 +46,12 @@ function fresh(): Duty {
   if (current.day !== today()) current = { day: today(), active: [], change: {} };
   return current;
 }
+
+// Otro equipo cambio algo (se baja del servidor): se relee y se avisa a las pantallas.
+onRemoteApplied(KEY, () => {
+  current = read();
+  listeners.forEach((listener) => listener());
+});
 
 function subscribe(listener: () => void) {
   listeners.add(listener);

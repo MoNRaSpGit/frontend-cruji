@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { getSessionUser } from "../../shared/state/session";
+import { onRemoteApplied } from "./cruji.sync";
 import type { OrderLine, Payment } from "./cruji.types";
 import type { CardType } from "./cruji.menu";
 
@@ -40,6 +41,11 @@ function read(): PausedOrder[] {
 let cache: PausedOrder[] = typeof window !== "undefined" ? read() : [];
 let cacheKey = typeof window !== "undefined" ? storageKey() : "";
 const listeners = new Set<() => void>();
+
+onRemoteApplied("cruji-paused-orders-", () => {
+  cache = read();
+  listeners.forEach((listener) => listener());
+});
 
 function current(): PausedOrder[] {
   // Si cambio el usuario (otra sesion en el mismo equipo), se lee su lista.

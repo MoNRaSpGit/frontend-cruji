@@ -4,6 +4,7 @@ import { getToken, onSessionChange } from "../../shared/state/session";
 import { CajaPage } from "./CajaPage";
 import { LoginScreen } from "./LoginScreen";
 import { logout } from "./cruji.store";
+import { startCrujiSync } from "./cruji.sync";
 import { MesasScreen } from "./screens/MesasScreen";
 import type { Role } from "./cruji.types";
 
@@ -24,6 +25,11 @@ export function CrujiHomePage() {
   const [signedIn, setSignedIn] = useState(() => Boolean(getToken()));
   // Si la sesion se cierra (Salir o vencida), vuelve al login.
   useEffect(() => onSessionChange(() => setSignedIn(Boolean(getToken()))), []);
+
+  // Copia en el servidor de todo lo que se guarda en el equipo (29/12/2026): arranca con la sesion iniciada.
+  useEffect(() => {
+    if (signedIn) startCrujiSync();
+  }, [signedIn]);
 
   // Una vez por apertura de la app (para saber si la usan).
   useEffect(() => {
